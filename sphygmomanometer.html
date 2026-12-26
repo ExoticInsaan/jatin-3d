@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Sphygmomanometer 3D</title>
+<title>Sphygmomanometer in 3D | JatinX Lab</title>
 <meta name="claude:search" content="An interactive 3D mercury column sphygmomanometer (BP apparatus) for nursing students. Rotate and zoom, tap numbered parts, pump the bulb and release the valve while the mercury column moves.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -32,11 +32,12 @@ input[type=range]{flex:1;accent-color:var(--gc)}
 #spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
 header a{color:#7fd1ff;font-size:13px;pointer-events:auto}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:wght@500&display=swap">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <div id="app">
- <div id="stage"><header><h1>Sphygmomanometer</h1><p>Drag to rotate, pinch or scroll to zoom</p><a href="index.html">IV cannula model</a></header></div>
+ <div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>Sphygmomanometer</h1><p>Drag to rotate, pinch or scroll to zoom</p></header></div>
  <div id="dock">
   <div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div>
   <div class="row"><button class="c" id="demo">Show BP measurement</button><button class="c" id="sound" aria-pressed="false">Sound</button></div>
@@ -44,6 +45,7 @@ header a{color:#7fd1ff;font-size:13px;pointer-events:auto}
   <div class="row"><button class="c" id="pump">Squeeze bulb</button><button class="c" id="valve" aria-pressed="false">Open valve</button><button class="c" id="empty">Deflate fully</button></div>
   <div id="spec" aria-live="polite"></div>
   <div class="row"><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+  <details id="quiz" data-id="sphygmomanometer"><summary>Quick quiz, 5 questions</summary><div></div></details>
  </div>
 </div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -58,7 +60,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THRE
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
-const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#4a6272');gr.addColorStop(1,'#101a23');g.fillStyle=gr;g.fillRect(0,0,512,512);
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#1f5961');gr.addColorStop(1,'#041a1f');g.fillStyle=gr;g.fillRect(0,0,512,512);
 scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
 const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
 const camera=new THREE.PerspectiveCamera(30,1,.1,200);
@@ -163,5 +165,6 @@ renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;
  controls.update();renderer.render(scene,camera);
  for(const k in pins){v.set(...anchors[k]).project(camera);const s=pins[k].style;s.display=labels&&v.z<1?'block':'none';s.left=(v.x+1)/2*stage.clientWidth+'px';s.top=(1-v.y)/2*stage.clientHeight+'px'}});
 </script>
+<script type="module" src="quiz.js"></script>
 </body>
 </html>

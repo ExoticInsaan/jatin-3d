@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IV cannula in 3D | JatinX Lab</title>
+<meta name="claude:search" content="An interactive 3D model of a peripheral IV cannula (venflon) for nursing students. Rotate and zoom, tap parts to learn their names, switch gauge colours from 14G to 26G, and withdraw the needle from the catheter.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D stage, header top-left, info card and controls docked at bottom */
+:root{--bg:#14202a;--panel:rgba(24,38,49,.86);--fg:#eef4f6;--mute:#9fb2bd;--line:rgba(255,255,255,.14);--gc:#2e9e5b;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;margin:0;overflow:hidden}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+canvas{display:block}
+header{position:absolute;top:12px;left:0;padding-left:max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:600 22px "Space Grotesk",system-ui,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;border:1.5px solid #fff;background:rgba(10,20,28,.7);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff;color:#14202a}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:9px}
+#info{min-height:56px;font-size:13.5px;line-height:1.45}
+#info b{font:600 15px "Space Grotesk",sans-serif;display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.c{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:500 13px Inter,sans-serif;cursor:pointer}
+button.c[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.13)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+button:focus-visible,input:focus-visible{outline:2px solid #7fd1ff;outline-offset:2px}
+label{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--gc)}
+#spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:wght@500&display=swap">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<div id="app">
+ <div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>IV Cannula</h1><p>Drag to rotate, pinch or scroll to zoom</p></header></div>
+ <div id="dock">
+  <div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div>
+  <label>Withdraw needle <input id="pull" type="range" min="0" max="1" step="0.001" value="0"></label>
+  <div class="row" id="gauges"></div>
+  <div id="spec"></div>
+  <div class="row"><button class="c" id="cap" aria-pressed="false">Needle cover</button><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+  <details id="quiz" data-id="iv-cannula"><summary>Quick quiz, 5 questions</summary><div></div></details>
+ </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const stage=document.getElementById('stage'),info=document.getElementById('info');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){info.textContent='This device could not start 3D graphics. Try another browser.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#1f5961');gr.addColorStop(1,'#041a1f');g.fillStyle=gr;g.fillRect(0,0,512,512);
+scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const camera=new THREE.PerspectiveCamera(30,1,.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);
+
+// fine moulded-plastic grain
+const n=document.createElement('canvas');n.width=n.height=256;const nx=n.getContext('2d'),im=nx.createImageData(256,256);
+for(let i=0;i<im.data.length;i+=4){const v=200+Math.random()*55;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}nx.putImageData(im,0,0);
+const grain=new THREE.CanvasTexture(n);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(3,3);
+const P=o=>new THREE.MeshPhysicalMaterial(o);
+const colored=P({color:0x2e9e5b,roughness:.42,roughnessMap:grain,clearcoat:.35,clearcoatRoughness:.3,bumpMap:grain,bumpScale:.15});
+const hubMat=P({color:0x2e9e5b,roughness:.16,transmission:.45,thickness:.5,ior:1.49,clearcoat:.5});
+const white=P({color:0xe9ecec,roughness:.45,roughnessMap:grain,clearcoat:.2});
+const clear=P({color:0xffffff,roughness:.06,transmission:.97,thickness:.25,ior:1.49,clearcoat:1,side:THREE.DoubleSide});
+const ptfe=P({color:0xf4f8fa,roughness:.14,transmission:.82,thickness:.1,ior:1.36,clearcoat:.8});
+const steel=P({color:0xd5dade,metalness:1,roughness:.18,side:THREE.DoubleSide});
+const blood=P({color:0x7c0710,roughness:.2,clearcoat:1});
+
+const V=(r,x)=>new THREE.Vector2(r,x);
+function lathe(pts,mat,parent,x=0){const geo=new THREE.LatheGeometry(pts.map(p=>V(p[0],p[1])),96);geo.rotateZ(-Math.PI/2);
+ const m=new THREE.Mesh(geo,mat);m.position.x=x;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+// solid-looking band with rounded edges, running along x from a to b
+function band(a,b,r,mat,parent,e=.035){return lathe([[0,a],[r-e,a],[r-e*.3,a+e*.3],[r,a+e],[r,b-e],[r-e*.3,b-e*.3],[r-e,b],[0,b]],mat,parent)}
+function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+
+let model=new THREE.Group(),needleGroup,sheath,portLid,anchors={},flash;
+const G=[['14G','#e8731a',2.1,45,270],['16G','#8b9298',1.7,45,180],['18G','#2e9e5b',1.3,45,90],['20G','#e0559a',1.1,32,60],['22G','#2468c9',.9,25,36],['24G','#f2cc1f',.7,19,20],['26G','#8a4fb3',.6,19,13]];
+let gi=2;
+function build(){
+ model.traverse(o=>o.geometry&&o.geometry.dispose());scene.remove(model);model=new THREE.Group();scene.add(model);
+ const [,col,od,len]=G[gi];colored.color.set(col);hubMat.color.set(col);document.documentElement.style.setProperty('--gc',col);
+ const r=od/20,L=len/10,hubFront=.9,tipCat=hubFront+L,tip=tipCat+.28;
+ const fixed=new THREE.Group();model.add(fixed);needleGroup=new THREE.Group();model.add(needleGroup);
+ // catheter tube with tapered tip
+ lathe([[r*.72,hubFront-.1],[r,hubFront-.1],[r,tipCat-.3],[r*.8,tipCat],[r*.72,tipCat]],ptfe,fixed);
+ // catheter hub: nose, body, luer end
+ lathe([[r*1.05,hubFront+.02],[r+.06,hubFront],[.2,.45],[.25,.4],[.27,.36],[.27,-.75],[.31,-.8],[.31,-1.0],[.27,-1.04],[.2,-1.04],[.2,.3],[r,.8]],hubMat,fixed);
+ for(const x of [.3,-.05,-.7])mesh(new THREE.TorusGeometry(.27,.028,16,80),colored,fixed,x).rotation.y=Math.PI/2;
+ for(const a of [0,Math.PI]){mesh(new THREE.TorusGeometry(.305,.04,12,40,2.2),colored,fixed,-.95).rotation.set(a,Math.PI/2,.45)}
+ // wings
+ const wing=s=>{const sh=new THREE.Shape();sh.moveTo(-.55,0);sh.lineTo(.3,0);sh.bezierCurveTo(.28,.45,.2,.95,0,1.2);sh.bezierCurveTo(-.2,1.45,-.75,1.45,-.82,1.1);sh.bezierCurveTo(-.88,.7,-.6,.35,-.55,0);
+  const h=new THREE.Path();h.absarc(-.38,.95,.13,0,Math.PI*2,true);sh.holes.push(h);
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:true,bevelThickness:.025,bevelSize:.025,bevelSegments:4,curveSegments:32});geo.translate(0,0,-.03);geo.rotateX(s*Math.PI/2);
+  const m=mesh(geo,colored,fixed,0,-.2,s*.18);m.rotation.x=-s*.07;
+  for(let i=0;i<4;i++)mesh(new THREE.CapsuleGeometry(.014,.38,4,8),colored,m,-.3+i*.12,.05,s*.6).rotation.x=Math.PI/2};
+ wing(1);wing(-1);
+ // injection port and hinged lid
+ mesh(new THREE.CylinderGeometry(.17,.21,.4,64),hubMat,fixed,-.3,.4);
+ mesh(new THREE.TorusGeometry(.17,.035,16,64),colored,fixed,-.3,.6).rotation.x=Math.PI/2;
+ portLid=new THREE.Group();portLid.position.set(-.3,.63,0);fixed.add(portLid);
+ mesh(new THREE.CylinderGeometry(.21,.215,.15,64),colored,portLid,0,.06);
+ mesh(new THREE.CylinderGeometry(.17,.21,.035,64),colored,portLid,0,.15);
+ mesh(new THREE.BoxGeometry(.2,.045,.17),colored,portLid,.27,.09);
+ // needle assembly
+ const ng=needleGroup,nr=r*.68,start=-1.3,nl=tip-start;
+ const geo=new THREE.CylinderGeometry(nr,nr,nl,64,1,true);geo.rotateZ(-Math.PI/2);
+ const p=geo.attributes.position;for(let i=0;i<p.count;i++)if(p.getX(i)>0)p.setX(i,p.getX(i)-(p.getY(i)/nr+1)*nr*1.9);
+ geo.computeVertexNormals();mesh(geo,steel,ng,start+nl/2);
+ // flashback chamber, grip and vent plug
+ lathe([[.19,-1.05],[.19,-1.2],[.24,-1.26],[.24,-2.45],[.2,-2.5]],clear,ng);
+ flash=lathe([[0,-2.3],[.1,-2.3],[.1,-1.35],[0,-1.35]],blood,ng);flash.visible=false;
+ mesh(new THREE.TorusGeometry(.25,.035,16,64),white,ng,-1.3).rotation.y=Math.PI/2;
+ band(-2.75,-2.4,.29,white,ng);
+ for(let i=0;i<6;i++)mesh(new THREE.TorusGeometry(.285,.018,8,64),white,ng,-2.7+i*.05).rotation.y=Math.PI/2;
+ band(-3.0,-2.73,.22,white,ng);band(-3.14,-2.99,.25,colored,ng,.03);
+ for(const z of [1,-1])mesh(new THREE.BoxGeometry(.55,.14,.05),white,ng,-2.1,0,z*.255);
+ // protective cover
+ sheath=new THREE.Group();model.add(sheath);
+ lathe([[.3,hubFront-.45],[.3,hubFront-.1],[r+.1,hubFront+.35],[r+.07,tip+.15],[0,tip+.22]],clear,sheath);
+ sheath.visible=document.getElementById('cap').getAttribute('aria-pressed')==='true';
+ model.userData={tip,tipCat,L};
+ anchors={needle:[tip-.12,0,0,ng],catheter:[hubFront+L*.55,r,0],hub:[.45,-.05,.25],wings:[-.4,-.15,1.0],port:[-.3,.85,0],luer:[-.95,.3,0],chamber:[-1.75,.26,0,ng],plug:[-2.9,.25,0,ng]};
+ document.getElementById('spec').textContent=`${G[gi][0]}: outer diameter ${od} mm, length ${len} mm, flow about ${G[gi][4]} ml/min (varies by brand)`;
+}
+const parts={
+ needle:['Stylet needle','Stainless steel needle with a sharp bevel. Enter the vein bevel up. Never push it back into the catheter once withdrawn.'],
+ catheter:['Catheter','Soft plastic tube (PTFE or polyurethane) that stays inside the vein after the needle is removed.'],
+ hub:['Catheter hub','Coloured body that shows the gauge. It stays outside the skin and holds the catheter.'],
+ wings:['Fixation wings','Flexible wings used to hold the cannula and secure it to the skin with a transparent dressing or tape.'],
+ port:['Injection port','Top port with a one-way valve and cap, used to give drugs without disconnecting the drip. Clean it before use and close the cap after.'],
+ luer:['Luer lock connector','Connects the IV set, extension line or stopper after the needle is out.'],
+ chamber:['Flashback chamber','Blood appearing here shows the needle tip has entered the vein.'],
+ plug:['Vent plug','Lets air escape so blood can fill the chamber, while stopping it from leaking.']};
+const pins={};let sel=null,labels=true;
+Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.setAttribute('aria-pressed','false');
+ b.onclick=()=>{sel=k;for(const j in pins)pins[j].setAttribute('aria-pressed',j===k);info.innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`};stage.append(b);pins[k]=b});
+const gw=document.getElementById('gauges');
+G.forEach((x,i)=>{const b=document.createElement('button');b.className='c';b.innerHTML=`<span class="dot" style="background:${x[1]}"></span>${x[0]}`;b.setAttribute('aria-pressed',i===gi);
+ b.onclick=()=>{gi=i;[...gw.children].forEach((c,j)=>c.setAttribute('aria-pressed',j===i));build();apply()};gw.append(b)});
+const pull=document.getElementById('pull');
+function apply(){const v=+pull.value,d=v*(model.userData.tip+1.3);needleGroup.position.x=-d;if(v>0)setCap(false);flash.visible=v>.005;portLid.rotation.z=0}
+function setCap(on){document.getElementById('cap').setAttribute('aria-pressed',on);sheath.visible=on;if(on){pull.value=0;apply()}}
+pull.oninput=apply;
+document.getElementById('cap').onclick=e=>setCap(e.currentTarget.getAttribute('aria-pressed')!=='true');
+document.getElementById('lab').onclick=e=>{labels=!labels;e.currentTarget.setAttribute('aria-pressed',labels)};
+document.getElementById('spin').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.currentTarget.setAttribute('aria-pressed',controls.autoRotate)};
+function view(){const {tip}=model.userData,cx=(tip-3.1)/2-pull.value*1.5,half=(tip+3.14)/2+pull.value*1.8+.4;
+ const t=Math.tan(THREE.MathUtils.degToRad(15));const portrait=camera.aspect<.9;
+ const dist=Math.max(half/(t*camera.aspect),2.2/t);
+ const dir=portrait?new THREE.Vector3(.75,.62,.75):new THREE.Vector3(.18,.48,1);dir.normalize();
+ controls.target.set(cx,0,0);camera.position.copy(controls.target).addScaledVector(dir,dist*(portrait?.8:1));controls.update()}
+document.getElementById('reset').onclick=view;
+build();apply();
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();view()}
+new ResizeObserver(size).observe(stage);size();
+const v=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);
+ for(const k in pins){const [x,y,z,par]=anchors[k];v.set(x+(par?par.position.x:0),y,z).project(camera);
+  const s=pins[k].style;s.display=labels&&v.z<1?'block':'none';s.left=(v.x+1)/2*stage.clientWidth+'px';s.top=(1-v.y)/2*stage.clientHeight+'px'}});
+</script>
+<script type="module" src="quiz.js"></script>
+</body>
+</html>

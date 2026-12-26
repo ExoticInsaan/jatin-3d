@@ -1,12 +1,14 @@
-# Jatin 3D
-
-Interactive 3D model of an IV cannula for nursing students (Three.js).
+# JatinX Lab
+Interactive 3D instruments and anatomy for nursing students.
 
 ## Run
-Open `index.html` in a browser. It needs internet, because Three.js loads from a CDN.
+`python3 -m http.server` then open http://localhost:8000 (internet needed for Three.js and fonts).
 
-## Publish free with GitHub Pages
-Settings > Pages > Deploy from a branch > `main` / root.
+## Files
+`index.html` library, `iv-cannula.html` and `sphygmomanometer.html` 3D models, `theme.css` viewer skin, `quiz.js` quizzes.
+
+## Add a model
+Create its page, then add the filename to its entry in the list in `index.html`.
 
 ## Note
-For study only. Check labels, sizes and flow rates against your ward's cannula brand.
+Study aid only, not clinical guidance.

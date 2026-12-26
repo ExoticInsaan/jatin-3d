@@ -1,0 +1,12 @@
+/* shared skin for the 3D viewer pages */
+:root{--bg:#06232a;--panel:#0a2d35;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}
+body,.pin,button.c{font-family:"Instrument Sans",system-ui,sans-serif}
+h1,#info b{font-family:Newsreader,Georgia,serif!important;font-weight:500!important}
+h1{font-size:30px!important}#info b{font-size:19px!important}
+header .home{display:inline-block;margin-bottom:8px;color:var(--fg);font-size:13px;pointer-events:auto}
+#dock{border-top:3px solid var(--gc)}
+button.c{border-radius:4px}button.c[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#quiz{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;max-height:30vh;overflow:auto}
+#quiz summary{cursor:pointer;font-weight:600}
+#quiz p{margin:10px 0 6px}#quiz button{margin:0 6px 6px 0}
+small.note{color:var(--mute)}
