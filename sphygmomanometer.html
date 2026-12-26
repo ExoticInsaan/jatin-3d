@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sphygmomanometer 3D</title>
+<meta name="claude:search" content="An interactive 3D mercury column sphygmomanometer (BP apparatus) for nursing students. Rotate and zoom, tap numbered parts, pump the bulb and release the valve while the mercury column moves.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D stage, header top-left, info card and controls docked at bottom */
+:root{--bg:#14202a;--panel:rgba(24,38,49,.86);--fg:#eef4f6;--mute:#9fb2bd;--line:rgba(255,255,255,.14);--gc:#2e9e5b;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;margin:0;overflow:hidden}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+canvas{display:block}
+header{position:absolute;top:12px;left:0;padding-left:max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:600 22px "Space Grotesk",system-ui,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;border:1.5px solid #fff;background:rgba(10,20,28,.7);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff;color:#14202a}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:9px}
+#info{min-height:56px;font-size:13.5px;line-height:1.45}
+#info b{font:600 15px "Space Grotesk",sans-serif;display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.c{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:500 13px Inter,sans-serif;cursor:pointer}
+button.c[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.13)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+button:focus-visible,input:focus-visible{outline:2px solid #7fd1ff;outline-offset:2px}
+label{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--gc)}
+#spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+header a{color:#7fd1ff;font-size:13px;pointer-events:auto}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+</head>
+<body>
+<div id="app">
+ <div id="stage"><header><h1>Sphygmomanometer</h1><p>Drag to rotate, pinch or scroll to zoom</p><a href="index.html">IV cannula model</a></header></div>
+ <div id="dock">
+  <div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div>
+  <div class="row"><button class="c" id="demo">Show BP measurement</button><button class="c" id="sound" aria-pressed="false">Sound</button></div>
+  <label>Cuff pressure <input id="press" type="range" min="0" max="200" step="1" value="0"></label>
+  <div class="row"><button class="c" id="pump">Squeeze bulb</button><button class="c" id="valve" aria-pressed="false">Open valve</button><button class="c" id="empty">Deflate fully</button></div>
+  <div id="spec" aria-live="polite"></div>
+  <div class="row"><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+ </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const stage=document.getElementById('stage'),info=document.getElementById('info');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){info.textContent='This device could not start 3D graphics. Try another browser.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#4a6272');gr.addColorStop(1,'#101a23');g.fillStyle=gr;g.fillRect(0,0,512,512);
+scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const camera=new THREE.PerspectiveCamera(30,1,.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-.01;floor.receiveShadow=true;scene.add(floor);
+
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
+const M=o=>new THREE.MeshStandardMaterial(o);
+const body=M({color:0xd9ddd2,roughness:.45}),inner=M({color:0xb9beb2,roughness:.6}),green=M({color:0x0f7a4f,roughness:.42}),black=M({color:0x141618,roughness:.4}),
+ chrome=M({color:0xd9dde1,metalness:1,roughness:.22}),cloth=M({color:0x5a4234,roughness:1}),mercury=M({color:0xc9ced3,metalness:1,roughness:.08}),
+ glass=M({color:0xdff2ff,transparent:true,opacity:.22,roughness:.05,depthWrite:false});
+function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=mat!==glass;m.receiveShadow=true;parent.add(m);return m}
+const box=(w,h,d,mat,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),mat,scene,x,y,z);
+const cyl=(r,h,mat,x,y,z,r2=r)=>mesh(new THREE.CylinderGeometry(r,r2,h,32),mat,scene,x,y,z);
+const V3=a=>new THREE.Vector3(...a);
+const tube=(pts,r=.11,mat=green)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(V3)),90,r,12),mat,scene);
+// case tray and upright lid
+box(2.8,.18,7.2,body,0,.09,.6);
+for(const x of [-1.33,1.33])box(.14,.7,7.2,body,x,.52,.6);
+box(2.8,.7,.14,body,0,.52,4.13);
+box(2.8,8.4,.5,body,0,4.2,-2.95);
+box(.18,.3,.04,black,0,.45,4.21);
+function plate(w,h,cw,ch,draw,x,y){const c=document.createElement('canvas');c.width=cw;c.height=ch;draw(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t}),scene,x,y,-2.69)}
+const Y0=1.1,U=6.8/300,yOf=p=>Y0+p*U; // scene height for a pressure in mmHg
+plate(1.7,7.3,420,1800,g=>{const k=1800/7.3;g.fillStyle='#fff';g.fillRect(0,0,420,1800);g.fillStyle='#000';g.textBaseline='middle';g.textAlign='right';
+ for(let q=0;q<=300;q+=2){const y=(8.15-yOf(q))*k,x=q%10===0?235:330;g.fillRect(x,y-(q%10?1:3.5),420-x,q%10?2:7);
+  if(q%10===0){g.font='bold '+(q%20?46:58)+'px sans-serif';g.fillText(q,220,y)}}
+ g.textAlign='left';g.font='bold 52px sans-serif';g.fillText('mmHg',20,1772)},.2,4.5);
+plate(.6,.95,240,380,g=>{g.fillStyle='#f4f4ee';g.fillRect(0,0,240,380);g.fillStyle='#0f7a4f';g.textAlign='center';g.font='bold 34px sans-serif';g.fillText('MERCURY',120,70);g.font='24px sans-serif';g.fillText('Sphygmomanometer',120,110);g.fillStyle='#222';g.fillText('Study model',120,200);g.fillText('0 to 300 mmHg',120,240)},-1.02,6.9);
+// glass tube, mercury and reservoir
+const GX=1.17,GZ=-2.56;
+cyl(.1,7.2,glass,GX,4.55,GZ);
+const hg=cyl(.06,1,mercury,GX,Y0,GZ);
+cyl(.15,.25,chrome,GX,8.2,GZ);cyl(.17,.3,black,GX,.95,GZ);
+cyl(.34,.5,black,.55,.55,-2.45);cyl(.24,.14,chrome,.55,.87,-2.45);
+const tap=box(.36,.09,.1,chrome,.95,.65,-2.4);
+// cuff and bulb laid outside the case, joined by the tubes
+const cuff=new THREE.Group();cuff.position.set(-2.9,.98,1.8);scene.add(cuff);
+const lining=M({color:0x35261e,roughness:1,side:THREE.DoubleSide});cloth.side=THREE.DoubleSide;
+mesh(new THREE.CylinderGeometry(.97,.97,1.9,64,1,true),cloth,cuff);
+mesh(new THREE.CylinderGeometry(.87,.87,1.88,64,1,true),lining,cuff);
+for(const y of [-.95,.95])for(const r of [.87,.97])mesh(new THREE.TorusGeometry(r,.035,8,64),lining,cuff,0,y).rotation.x=Math.PI/2;
+mesh(new THREE.CylinderGeometry(1,1,1.5,32,1,true,.15,.7),cloth,cuff);
+tube([[.55,.94,-2.45],[0,1.7,-1.6],[-1.2,1.4,-.4],[-2,1.1,.4],[-2.45,1,1.0]]);
+tube([[-2.6,.5,2.7],[-2.3,.13,4.3],[-1,.13,5.2],[.7,.13,5.2],[1.85,.14,4.5],[1.8,.4,3.4],[1.72,.5,2.85],[1.9,.5,2.6]]);
+const bulb=new THREE.Group();bulb.position.set(2.7,.5,2.6);bulb.rotation.z=Math.PI/2;scene.add(bulb);
+const ball=mesh(new THREE.LatheGeometry([[.13,-.75],[.34,-.58],[.48,-.2],[.48,.2],[.34,.58],[.13,.75]].map(q=>new THREE.Vector2(...q)),48),green,bulb);
+mesh(new THREE.CylinderGeometry(.17,.17,.34,32),chrome,bulb,0,-.88);mesh(new THREE.CylinderGeometry(.11,.14,.2,32),chrome,bulb,0,.83);
+const knob=new THREE.Group();knob.position.set(3.58,.76,2.6);scene.add(knob);
+mesh(new THREE.CylinderGeometry(.17,.17,.16,14),black,knob);mesh(new THREE.BoxGeometry(.05,.03,.3),chrome,knob,0,.09);
+const parts={
+ column:['Mercury column','Shows cuff pressure. Keep it upright on a flat surface and read the top of the meniscus at eye level.'],
+ scale:['Scale','Marked in mmHg in steps of 2. The mercury should rest at zero before you start.'],
+ reservoir:['Mercury reservoir and tap','Open the tap before use. After use, tilt the case about 45 degrees towards the reservoir and close the tap.'],
+ cuff:['Cuff','Bladder width about 40% and length about 80% of arm circumference. Place the lower edge 2 to 3 cm above the elbow crease.'],
+ bulb:['Inflation bulb','Inflate 20 to 30 mmHg above the point where the radial pulse disappears.'],
+ valve:['Release valve','Close it to inflate. Open it slowly, about 2 to 3 mmHg per second.'],
+ tubing:['Tubing','One tube goes from the cuff to the manometer and one to the bulb. Check for leaks and kinks.'],
+ safety:['Mercury safety','Mercury is toxic. If it spills, do not touch or sweep it. Keep people away, ventilate and tell your instructor.']};
+const anchors={column:[1.45,5.6,-2.5],scale:[-.95,3.5,-2.65],reservoir:[.55,1.1,-2.2],cuff:[-2.9,1.5,2.8],bulb:[2.7,1.05,2.6],valve:[3.58,1,2.6],tubing:[-.2,.2,5.2],safety:[-1,5.2,-2.6]};
+const pins={};let labels=true;
+Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.setAttribute('aria-pressed','false');
+ b.onclick=()=>{for(const j in pins)pins[j].setAttribute('aria-pressed',j===k);info.innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`};stage.append(b);pins[k]=b});
+
+const $=id=>document.getElementById(id);
+let pressure=0,shown=0,open=false,squeeze=0,last=performance.now(),text='';
+function setValve(o){open=o;$('valve').setAttribute('aria-pressed',o);$('valve').textContent=o?'Close valve':'Open valve'}
+$('pump').onclick=()=>{demo='';squeeze=1;if(!open)pressure=Math.min(300,pressure+30)};
+$('valve').onclick=()=>(demo='',0)||setValve(!open);
+$('empty').onclick=()=>{demo='';pressure=0;setValve(false)};
+let demo='',audio=null,wasBeat=false;
+$('demo').onclick=()=>{demo='up';pressure=0;setValve(false)};
+$('press').oninput=e=>{demo='';setValve(false);pressure=+e.target.value};
+$('sound').onclick=e=>{if(audio){audio.close();audio=null}else audio=new AudioContext();e.currentTarget.setAttribute('aria-pressed',!!audio)};
+function thump(){if(!audio)return;const o=audio.createOscillator(),a=audio.createGain(),t=audio.currentTime;o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(60,t+.1);a.gain.setValueAtTime(.6,t);a.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(a).connect(audio.destination);o.start(t);o.stop(t+.15)}
+$('lab').onclick=e=>{labels=!labels;e.currentTarget.setAttribute('aria-pressed',labels)};
+$('spin').onclick=e=>{controls.autoRotate=!controls.autoRotate;e.currentTarget.setAttribute('aria-pressed',controls.autoRotate)};
+function view(){const t=Math.tan(THREE.MathUtils.degToRad(15)),dist=Math.max(4/(t*camera.aspect),5.7/t)+2;
+ controls.target.set(0,3.7,.5);camera.position.copy(controls.target).addScaledVector(V3([.2,.27,.94]).normalize(),dist);controls.maxDistance=Math.max(60,dist*1.5);controls.update()}
+$('reset').onclick=view;
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();view()}).observe(stage);
+const v=new THREE.Vector3();
+renderer.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.1);last=now;
+ if(demo==='up'){pressure=Math.min(150,pressure+25*dt);if(squeeze===0)squeeze=1;if(pressure===150){demo='down';setValve(true)}}
+ else if(demo==='down'&&pressure<=60){demo='';pressure=0;setValve(false)}
+ if(open)pressure=Math.max(0,pressure-3*dt);
+ $('press').value=pressure;
+ const beat=open&&pressure<=120&&pressure>=80;
+ shown+=(pressure-shown)*Math.min(1,dt*10);
+ const h=Math.max(.02,(shown+(beat?3*Math.max(0,Math.sin(now/1000*Math.PI*2.4)):0))*U);hg.scale.y=h;hg.position.y=Y0+h/2;
+ squeeze=Math.max(0,squeeze-dt*4);const q=Math.sin(squeeze*Math.PI);ball.scale.set(1-.22*q,1,1-.22*q);
+ const swell=1+shown/300*.08;cuff.scale.set(swell,1,swell);
+ knob.rotation.y+=((open?1.6:0)-knob.rotation.y)*.2;
+ const f=Math.sin(now/1000*Math.PI*2.4)>.5;if(beat&&f&&!wasBeat)thump();wasBeat=f;
+ let msg=`Pressure ${Math.round(pressure)} mmHg. `+(beat?'Sounds heard (demo reading 120/80)':open?'Valve open':'Valve closed');
+ if(demo==='up')msg='Step 1. Valve closed. Inflating the cuff to 150 mmHg.';
+ else if(demo==='down')msg=Math.round(pressure)+' mmHg. '+(pressure>120?'Step 2. Valve open slowly. No sound yet.':pressure>110?'Step 3. First sound: systolic is 120.':pressure>80?'Step 4. Tapping sounds continue.':'Step 5. Sounds stopped: diastolic is 80. Reading 120/80.');
+ if(msg!==text)$('spec').textContent=text=msg;
+ controls.update();renderer.render(scene,camera);
+ for(const k in pins){v.set(...anchors[k]).project(camera);const s=pins[k].style;s.display=labels&&v.z<1?'block':'none';s.left=(v.x+1)/2*stage.clientWidth+'px';s.top=(1-v.y)/2*stage.clientHeight+'px'}});
+</script>
+</body>
+</html>
