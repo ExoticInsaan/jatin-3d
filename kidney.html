@@ -2,10 +2,10 @@
 <style>:root{--bg:#06232a;--panel:#0a2d35;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font:14px "Instrument Sans",system-ui,sans-serif}
 body{display:flex;flex-direction:column}#stage{position:relative;flex:1;min-height:0;touch-action:none;overflow:hidden}header{position:absolute;top:12px;left:16px;pointer-events:none}header a{pointer-events:auto;color:var(--fg);font-size:13px}h1{font:500 30px Newsreader,serif;margin:4px 0}
 #dock{background:var(--panel);padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;max-height:45%;overflow:auto}button{background:none;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:7px 10px;margin:0 4px 4px 0;font:inherit;cursor:pointer}button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
-.pin{position:absolute;width:24px;height:24px;margin:-12px;padding:0;border-radius:50%;background:#06232acc;border-color:#fff;font-size:12px}#info{min-height:40px}#info b{display:block}label{display:flex;gap:8px}input{flex:1}#phase{height:2.8em;overflow:hidden;line-height:1.4}</style></head><body>
+.pin{position:absolute;width:24px;height:24px;margin:-12px;padding:0;border-radius:50%;background:#06232acc;border-color:#fff;font-size:12px}#info{min-height:40px}#info b{display:block}label{display:flex;gap:8px}input{flex:1}#phase{height:2.8em;overflow:hidden;line-height:1.4}.pin.on{background:#fff;color:#06232a}</style></head><body>
 <div id="stage"><header><a href="index.html" id="back">Back to JatinX Lab</a><h1>Kidney</h1></header></div>
 <div id="dock"><div id="info" aria-live="polite">Tap a numbered dot. Cut open shows the inside; Nephron shows one filtering unit, enlarged and simplified.</div>
-<div><button id="cut" aria-pressed="false">Cut open</button><button id="nbtn" aria-pressed="false">Nephron</button><button id="flow" aria-pressed="true">Urine flow</button><button id="lab" aria-pressed="true">Labels</button><button id="reset">Reset view</button></div>
+<div><button id="cut" aria-pressed="false">Cut open</button><button id="nbtn" aria-pressed="false">Nephron</button><button id="exp" aria-pressed="false">Exploded</button><button id="flow" aria-pressed="true">Urine flow</button><button id="lab" aria-pressed="true">Labels</button><button id="reset">Reset view</button></div>
 <details><summary>Quick quiz, 5 questions</summary><div id="qz"></div></details></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -21,32 +21,48 @@ for(const [w,h,x,y,z,i,col] of [[14,5,0,11,4,4,0xffffff],[3,12,-11,2,5,2.6,0xcfe
 S.environment=new THREE.PMREMGenerator(R).fromScene(studio,0.02).texture;
 const sun=new THREE.DirectionalLight(0xfff0e6,1.6);sun.position.set(4,5,6);S.add(sun);const rim=new THREE.DirectionalLight(0xaaccff,1);rim.position.set(-6,2,-4);S.add(rim);
 const M=o=>new THREE.MeshPhysicalMaterial({roughness:.4,clearcoat:.6,clearcoatRoughness:.3,...o});
-const cortex=M({color:0x8e3b30}),medulla=M({color:0xc0625a}),fat=M({color:0xe2b85a}),red=M({color:0xb52a2a}),blue=M({color:0x3c5a96}),urine=M({color:0xe8c766}),tubule=M({color:0xd9a05a}),gland=M({color:0xd9a648,roughness:.65});
 const V=a=>new THREE.Vector3(...a),whole=new THREE.Group(),cutG=new THREE.Group(),neph=new THREE.Group();S.add(whole,cutG,neph);cutG.visible=neph.visible=false;
-const add=(g,m,p)=>{const o=new THREE.Mesh(g,m);p.add(o);return o};
-const tube=(pts,r,m,p)=>add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(V)),96,r,16),m,p);
-const ball=(p,r,m,g)=>{const o=add(new THREE.SphereGeometry(r,32,24),m,g);o.position.set(...p);return o};
-// left kidney seen from the front: hilum faces the viewer's left
-const edge=a=>{const n=Math.exp(-(((Math.abs(a)-Math.PI)/.42)**2));return[1.55*Math.cos(a)*(1-.45*n),2.5*Math.sin(a)]};
-const half=(p,back)=>{const g=new THREE.SphereGeometry(1,96,64,0,Math.PI*2,0,Math.PI/2),a=g.attributes.position;g.rotateX(back?-Math.PI/2:Math.PI/2);
- for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),r=Math.hypot(x,y),[ex,ey]=edge(Math.atan2(y,x));a.setXYZ(i,ex*r,ey*r,a.getZ(i)*1.05)}g.computeVertexNormals();return add(g,cortex,p)};
-half(whole);half(whole,true);half(cutG,true);
-const flat=(pts,d,z,m,p)=>{const s=new THREE.Shape(pts.map(q=>new THREE.Vector2(...q))),o=add(new THREE.ExtrudeGeometry(s,{depth:d,bevelSize:.03,bevelThickness:.03,bevelSegments:3}),m,p);o.position.z=z;return o};
-flat(Array.from({length:120},(_,i)=>edge(i/120*Math.PI*2)),.06,-.03,cortex,cutG);
-flat([[-.85,1],[-.2,.8],[.05,0],[-.2,-.8],[-.85,-1],[-.7,0]],.04,.05,fat,cutG);
+const tex=(base,dots,rx=3)=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle=base;x.fillRect(0,0,256,256);for(let i=0;i<2600;i++){x.fillStyle=dots[i%dots.length];x.globalAlpha=.22;x.beginPath();x.arc(Math.random()*256,Math.random()*256,.6+Math.random()*3,0,7);x.fill()}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,rx);return t};
+const T=(base,dots,rx,o={})=>{const map=tex(base,dots,rx);return M({map,bumpMap:map,bumpScale:.6,roughness:.58,clearcoat:.15,sheen:.3,sheenColor:new THREE.Color(0xffb0a0),...o})};
+const cortex=T('#8c3a30',['#5e211d','#ad5645','#73302a'],3),face=T('#a85042',['#7a2c26','#c97862'],.8),medulla=T('#7d2b31',['#5a1b24','#9b4044'],1.5),fat=T('#d9b465',['#f0d696','#b88c42'],1.2,{roughness:.7}),gland=T('#c99545',['#e5bb68','#96682c'],2),
+red=M({color:0xa82c2c,roughness:.45,clearcoat:.2}),blue=M({color:0x3b5590,roughness:.45,clearcoat:.2}),urine=M({color:0xdcc48e,roughness:.5,clearcoat:.2}),tubule=M({color:0xd9a05a}),
+capsule=M({color:0xd8b8ae,transparent:true,opacity:.2,depthWrite:false,roughness:.35});
+const EX={'Renal capsule':[0,0,2.2],'Adrenal gland':[0,1.1,0],'Renal artery':[-.8,.5,0],'Renal vein':[-.8,-.1,.8],'Ureter':[-.5,-.5,0],'Renal pelvis':[0,0,.8],'Calyces':[0,0,.8],'Renal medulla (pyramids)':[0,0,.4]};
+let tag='';
+const add=(g,m,p)=>{const o=new THREE.Mesh(g,m.clone());o.userData={n:tag,base:null};p.add(o);return o};
+const tube=(pts,r,m,p,r2=r)=>{const c=new THREE.CatmullRomCurve3(pts.map(V)),g=new THREE.TubeGeometry(c,48,r,12),a=g.attributes.position,v=new THREE.Vector3();
+ for(let i=0;i<=48;i++){const o=c.getPointAt(i/48),k=1+(r2/r-1)*i/48;for(let j=0;j<=12;j++){const n=i*13+j;v.fromBufferAttribute(a,n).sub(o).multiplyScalar(k).add(o);a.setXYZ(n,v.x,v.y,v.z)}}g.computeVertexNormals();return add(g,m,p)};
+const ball=(p,r,m,g)=>{const o=add(new THREE.SphereGeometry(r,24,18),m,g);o.position.set(...p);return o};
+const edge=(a,k=1)=>{const n=Math.exp(-(((Math.abs(a)-Math.PI)/.4)**2)),y=2.75*Math.sin(a);return[(1.5*Math.cos(a)*(1-.5*n)-.07*y)*k,y*k]};
+const half=(p,back,m=cortex,k=1,d=.9)=>{const g=new THREE.SphereGeometry(1,72,40,0,Math.PI*2,0,Math.PI/2),a=g.attributes.position;g.rotateX(back?-Math.PI/2:Math.PI/2);
+ for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),r=Math.hypot(x,y),[ex,ey]=edge(Math.atan2(y,x),k);a.setXYZ(i,ex*r,ey*r,a.getZ(i)*d*k)}g.computeVertexNormals();return add(g,m,p)};
+const flat=(pts,d,z,m,p)=>{const o=add(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(q=>new THREE.Vector2(...q))),{depth:d,bevelSize:.03,bevelThickness:.03,bevelSegments:3}),m,p);o.position.z=z;return o};
+const ring=(k,n=100)=>Array.from({length:n},(_,i)=>edge(i/n*Math.PI*2,k));
+tag='Renal cortex';half(whole);half(whole,true);half(cutG,true);flat(ring(1),.04,-.04,face,cutG);
+tag='Renal capsule';half(whole,false,capsule,1.025);
+tag='Renal sinus';flat([[-.98,.8],[-.55,1.35],[.05,1],[.3,.45],[.35,0],[.3,-.45],[.05,-1],[-.55,-1.35],[-.98,-.8],[-.75,0]],.03,.03,fat,cutG);
 const flows=[];
-// renal pyramids, papillae and calyces
-for(const a of [1.75,1.05,.35,-.35,-1.05,-1.75]){const [ex,ey]=edge(a),tip=[ex*.22-.12,ey*.28];
- const b1=edge(a+.24),b2=edge(a-.24);flat([tip,[b1[0]*.76,b1[1]*.76],[ex*.8,ey*.8],[b2[0]*.76,b2[1]*.76]],.08,.07,medulla,cutG);
- for(const k of [-.1,0,.1]){const e=edge(a+k);tube([[...tip,.2],[e[0]*.73,e[1]*.73,.2]],.012,cortex,cutG)}
- const path=[[...tip,.22],[-.45,tip[1]*.55,.22],[-.85,0,.22]];tube(path,.09,urine,cutG);ball([...tip,.22],.13,urine,cutG);
- flows.push({g:cutG,cv:new THREE.CatmullRomCurve3([...path,[-1.2,-.6,.22],[-1.3,-3.6,0]].map(V))})}
-ball([-.85,0,.15],.3,urine,cutG).scale.set(1,1.5,.7);
-for(const g of [whole,cutG]){tube([[-.85,0,0],[-1.25,-.7,0],[-1.25,-2,0],[-1.35,-3.8,0]],.14,urine,g);
- tube([[-3,.75,-.1],[-1.8,.65,.05],[-1,.5,.1]],.2,red,g);tube([[-3,.15,.35],[-1.8,.15,.4],[-.95,.05,.25]],.27,blue,g);
- const ad=add(new THREE.ConeGeometry(.85,.8,32),gland,g);ad.position.set(-.35,2.75,0);ad.scale.z=.5;ad.rotation.z=.35}
+for(const a of [1.9,1.25,.62,0,-.62,-1.25,-1.9]){
+ const tip=[Math.cos(a)*.68-.3,Math.sin(a)*1.45],arc=[-.23,-.12,0,.12,.23].map(d=>edge(a+d,.78+(Math.abs(d)<.2?.03:0)));
+ tag='Renal medulla (pyramids)';flat([tip,...arc],.09,.07,medulla,cutG);
+ for(const q of arc)tube([[...tip,.19],[tip[0]*.15+q[0]*.85,tip[1]*.15+q[1]*.85,.19]],.008,urine,cutG);
+ tag='Arcuate vessels';const up=ring=>ring.map(q=>[...q,.18]);tube(up([-.28,-.14,0,.14,.28].map(d=>edge(a+d,.83))),.022,red,cutG);tube(up([-.28,-.14,0,.14,.28].map(d=>edge(a+d,.815))),.022,blue,cutG);
+ const major=[-.66,Math.abs(a)<.2?0:Math.sign(a)*.65,.2];
+ tag='Calyces';ball([...tip,.19],.07,medulla,cutG);tube([[...tip,.19],[(tip[0]+major[0])/2,(tip[1]+major[1])/2,.2],major],.14,urine,cutG,.09);
+ flows.push({g:cutG,cv:new THREE.CatmullRomCurve3([[...tip,.36],[major[0],major[1],.36],[-1.05,0,.36],[-1.3,-.9,.3],[-1.3,-3.8,.18]].map(V))})}
+tag='Calyces';for(const y of [.65,0,-.65])tube([[-.66,y,.2],[-.85,y*.5,.2],[-1.05,0,.2]],.1,urine,cutG,.17);
+tag='Renal columns';for(const a of [1.57,.93,.31,-.31,-.93,-1.57]){const e=edge(a,.8);tag='Renal columns';tube([[-.45,e[1]*.4,.15],[e[0]*.6,e[1]*.65,.15],[...e,.15]],.02,red,cutG,.012)}
+tag='Renal pelvis';ball([-1.08,-.05,.12],.3,urine,cutG).scale.set(1,1.35,.6);ball([-1.05,-.05,-.3],.27,urine,whole).scale.set(1,1.35,.6);
+for(const g of [whole,cutG]){
+ tag='Ureter';tube([[-1.1,-.25,-.15],[-1.3,-.9,-.1],[-1.3,-2.2,-.05],[-1.4,-3.9,0]],.17,urine,g,.09);
+ tag='Renal artery';tube([[-3.4,.45,.02],[-2.4,.42,.06],[-1.65,.35,.08]],.16,red,g);
+ for(const [y,z] of [[1.3,.1],[.6,.3],[-.2,.35],[-1.05,.25],[.5,-.45]])tube([[-1.65,.35,.08],[-1.1,(y+.35)/2,z],[-.55,y,z*.8]],.085,red,g,.045);
+ tag='Renal vein';tube([[-3.4,.02,.4],[-2.2,.08,.45],[-1.4,.05,.4]],.24,blue,g,.2);for(const y of [1,0,-.9])tube([[-1.4,.05,.4],[-1,y*.5,.4],[-.55,y,.28]],.12,blue,g,.05);
+ tag='Adrenal gland';const ad=flat([[-1.25,2.3],[-.85,2.95],[-.3,3.35],[.15,3.25],[.3,2.9],[0,2.85],[-.45,2.75],[-.85,2.4],[-1.1,2.05]],.18,-.1,gland,g)}
+tag='';
+{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,4,64,64,64);g.addColorStop(0,'#000a');g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(0,0,128,128);const sh=new THREE.Mesh(new THREE.PlaneGeometry(6,3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.set(-.5,-4.2,0);S.add(sh)}
 // one nephron, enlarged (schematic)
-ball([-1.4,1.3,0],.32,red,neph);ball([-1.4,1.3,0],.55,M({color:0xf0d9c0,transparent:true,opacity:.35,depthWrite:false}),neph);
+add(new THREE.TorusKnotGeometry(.2,.05,120,8,3,7),red,neph).position.set(-1.4,1.3,0);ball([-1.4,1.3,0],.55,M({color:0xf0d9c0,transparent:true,opacity:.35,depthWrite:false}),neph);
 tube([[-2.8,2,0],[-2,1.6,.1],[-1.55,1.4,0]],.11,red,neph);tube([[-1.55,1.15,0],[-2.1,.8,0],[-2.8,.7,0]],.08,red,neph);
 const loop=[[-.9,1.3,0],[-.4,1.9,.3],[0,1.1,-.3],[.3,1.8,.3],[.5,1,0],[.35,-.3,0],[.4,-2.2,0],[.7,-2.55,0],[1,-2.2,0],[1.05,0,0],[1,1.5,0],[1.4,2.2,.3],[1.8,1.6,-.3],[2.2,2,0],[2.6,1.7,0]];
 tube(loop,.13,tubule,neph);tube([[2.6,2.6,0],[2.6,1.7,0],[2.6,-.5,0],[2.6,-3,0]],.22,urine,neph);
@@ -54,15 +70,18 @@ flows.push({g:neph,cv:new THREE.CatmullRomCurve3([...loop,[2.6,0,.25],[2.6,-3,.2
 for(const f of flows)f.dots=Array.from({length:f.g===neph?22:5},()=>ball([0,0,0],.065,M({color:0xfff2a8,emissive:0x665500}),f.g));
 // name, note, whole, cut, nephron
 const P=[
-['Renal cortex','Outer layer. Holds the glomeruli and convoluted tubules.',[.9,1.2,.9],[1.3,.2,.15]],
-['Renal medulla (pyramids)','Cone-shaped areas holding loops of Henle and collecting ducts.',null,[.6,.8,.2]],
-['Renal columns','Cortex tissue that runs between the pyramids.',null,[.95,.0,.15]],
-['Calyces','Cups that collect urine from each papilla.',null,[-.4,.5,.35]],
-['Renal pelvis','Funnel where the major calyces join, leading to the ureter.',null,[-.9,0,.5]],
+['Renal cortex','Outer layer. Holds the renal corpuscles and convoluted tubules.',[.9,1.2,.75],[.95,1.75,.15]],
+['Renal capsule','Tough fibrous covering over the kidney surface.',[.6,-1.7,.85],null],
+['Renal medulla (pyramids)','Pyramids holding loops of Henle and collecting ducts. Each apex is a papilla.',null,[.62,.9,.22]],
+['Renal columns','Cortical tissue between the pyramids, carrying interlobar vessels.',null,[.6,-.45,.2]],
+['Arcuate vessels','Arteries and veins arching along the corticomedullary junction.',null,[.95,0,.22]],
+['Renal sinus','Fat-filled space holding the calyces, pelvis and vessel branches.',null,[-.45,1.1,.12]],
+['Calyces','Minor calyces cup the papillae and join to form major calyces.',null,[-.66,.65,.35]],
+['Renal pelvis','Funnel formed by the major calyces, continuing as the ureter.',[-1.15,-.3,-.2],[-1.1,-.1,.35]],
 ['Ureter','Carries urine to the bladder by peristalsis. About 25 cm long.',[-1.3,-2.4,.15],[-1.3,-2.4,.15]],
-['Renal artery','Brings blood from the aorta. The kidneys receive about 20 to 25% of cardiac output.',[-2.4,.75,.15],[-2.4,.75,.15]],
-['Renal vein','Returns filtered blood to the inferior vena cava.',[-2.4,.15,.65],[-2.4,.15,.65]],
-['Adrenal gland','Sits on top of the kidney. An endocrine gland, not part of the urinary tract.',[-.35,2.9,.4],[-.35,2.9,.4]],
+['Renal artery','Branch of the aorta. Divides into segmental arteries near the hilum.',[-2.6,.5,.2],[-2.6,.5,.2]],
+['Renal vein','Lies in front of the artery and drains to the inferior vena cava.',[-2.4,.05,.7],[-2.4,.05,.7]],
+['Adrenal gland','Endocrine gland on the upper pole. The left one is crescent shaped.',[-.5,3,.2],[-.5,3,.2]],
 ['Glomerulus','Capillary knot where blood is filtered.',null,null,[-1.4,1.3,.4]],
 ['Bowman’s capsule','Cup around the glomerulus that receives the filtrate.',null,null,[-1.85,1.05,.3]],
 ['Proximal convoluted tubule','Reabsorbs most of the filtered water and sodium, and normally all the glucose.',null,null,[-.3,1.85,.35]],
@@ -71,18 +90,22 @@ const P=[
 ['Collecting duct','Under ADH, takes back water and concentrates urine.',null,null,[2.6,-1,.3]]];
 let mode=0,labels=true,flowing=true,ph=0,last=0,lastW=0;
 const pins=P.map(([n,d,...at])=>{const e=document.createElement('button');e.className='pin';e.setAttribute('aria-label',n);stage.append(e);return{e,n,d,at}});
-const view=()=>{const d=Math.max(16,11.5/cam.aspect);ctl.target.set(-.4,0,0);cam.position.set(-.4,.6,d);ctl.update()};
-const show=m=>{mode=m;[whole,cutG,neph].forEach((g,i)=>g.visible=i===m);let k=0;for(const p of pins)if(p.at[m]){const t=++k;p.e.textContent=t;p.e.onclick=()=>$('info').innerHTML=`<b>${t}. ${p.n}</b>${p.d}`}
+let xk=0,exploded=false;
+const pick=p=>{for(const q of pins)q.e.classList.toggle('on',q===p);S.traverse(o=>{if(o.userData.n!==undefined&&o.material.emissive)o.material.emissive.set(p&&o.userData.n===p.n?0x554010:0)})};
+const view=()=>{const x=mode===2?0:-.8,d=Math.max(15,10.5/cam.aspect)*(exploded?1.2:1);ctl.target.set(x,-.2,0);cam.position.set(x,.4,d);ctl.update()};
+const show=m=>{mode=m;pick();[whole,cutG,neph].forEach((g,i)=>g.visible=i===m);let k=0;for(const p of pins)if(p.at[m]){const t=++k;p.e.textContent=t;p.e.onclick=()=>{$('info').innerHTML=`<b>${t}. ${p.n}</b>${p.d}`;pick(p)}}
  $('cut').setAttribute('aria-pressed',m===1);$('nbtn').setAttribute('aria-pressed',m===2);view()};
 $('cut').onclick=()=>show(mode===1?0:1);$('nbtn').onclick=()=>show(mode===2?0:2);$('reset').onclick=view;
 const tog=(id,fn)=>$(id).onclick=e=>{const v=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',v);fn(v)};
+tog('exp',v=>{exploded=v;view()});
 tog('flow',v=>flowing=v);tog('lab',v=>labels=v);
 new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(w!==lastW){lastW=w;view()}}).observe(stage);
 show(0);
 R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;if(flowing)ph=(ph+dt*.12)%1;
  for(const f of flows)f.dots.forEach((d,i)=>{d.visible=flowing;d.position.copy(f.cv.getPointAt((ph+i/f.dots.length)%1))});
+ xk+=((exploded?1:0)-xk)*Math.min(1,dt*6);S.traverse(o=>{const e=EX[o.userData.n];if(e){o.userData.base||=o.position.clone();o.position.copy(o.userData.base).addScaledVector(V(e),xk)}});
  ctl.update();R.render(S,cam);
- for(const p of pins){const q=p.at[mode];if(!q||!labels){p.e.style.display='none';continue}const s=V(q).project(cam);p.e.style.display='';p.e.style.left=(s.x+1)/2*stage.clientWidth+'px';p.e.style.top=(1-s.y)/2*stage.clientHeight+'px'}});
+ for(const p of pins){const q=p.at[mode];if(!q||!labels){p.e.style.display='none';continue}const s=V(q).addScaledVector(V(mode<2&&EX[p.n]||[0,0,0]),xk).project(cam);p.e.style.display='';p.e.style.left=(s.x+1)/2*stage.clientWidth+'px';p.e.style.top=(1-s.y)/2*stage.clientHeight+'px'}});
 {const ray=new THREE.Raycaster(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let run=0;ctl.addEventListener('start',()=>run++);
 const glide=(to,at)=>{const p0=cam.position.clone(),c0=ctl.target.clone(),id=++run,s=performance.now();const step=()=>{if(id!==run)return;const u=calm?1:Math.min(1,(performance.now()-s)/550),e=1-(1-u)**3;cam.position.lerpVectors(p0,to,e);ctl.target.lerpVectors(c0,at,e);if(u<1)requestAnimationFrame(step)};step()};
 const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
