@@ -101,8 +101,8 @@ const C=[['Injections & IV Therapy','syringe',[['IV Cannula','Parts, gauges and 
 ['Tubes & Drainage','ivbag',[['Foley Catheter','Sizes, types and balloon inflation','foley','foley'],['Ryle’s Tube','Length markings and measurement','ry','ryles']]],
 ['Airway & Oxygen','lungs',[['Oxygen Devices','Masks, prongs and supply','','oxygen'],['Suction and Airways','Catheters, airways and suction unit','','suction']]],
 ['Surgical Instruments','scalpel',[["Scalpel", "Handles and blades", "", "sg-scalpel"],["Surgical Scissors", "Mayo, Metzenbaum, bandage", "", "sg-scissors"],["Dissecting Forceps", "Toothed and non-toothed", "", "sg-forceps"],["Artery Forceps", "Mosquito, Spencer Wells, Kocher", "", "sg-artery"],["Needle Holder", "For suturing", "", "sg-needle"],["Retractor", "Langenbeck", "", "sg-retractor"]]],
-['Organs & Body Systems','brain',[['Heart','Chambers and valves','heart','heart'],['Brain','Lobes, cerebellum and brainstem','brain','brain'],['Lungs and Airway','Lobes, bronchi and breathing','lungs','lungs'],['Kidneys','Cortex, nephron and urine path','kidney','kidney'],['Stomach and GI Tract','Path of food and Ryle’s tube','gi','gi'],['Skin Layers','Injection angles and depths','skin','skin']]]];
-const ALL=C.flatMap((c,i)=>c[2].map(x=>({n:x[0],d:x[1],img:x[2],m:x[3],c:i,icon:c[1]})));
+['Anatomy','brain',[['Heart','Chambers and valves','heart','heart','Cardiovascular system'],['Brain','Lobes, cerebellum and brainstem','brain','brain','Nervous system'],['Lungs and Airway','Lobes, bronchi and breathing','lungs','lungs','Respiratory system'],['Stomach and GI Tract','Path of food and Ryle’s tube','gi','gi','Digestive system'],['Kidneys','Cortex, nephron and urine path','kidney','kidney','Urinary system'],['Skin Layers','Injection angles and depths','skin','skin','Integumentary system']]]];
+const ALL=C.flatMap((c,i)=>c[2].map(x=>({n:x[0],d:x[1],img:x[2],m:x[3],sub:x[4],c:i,icon:c[1]})));
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const card=x=>`<button class="card" style="--c:${COL[x.c]}" ${x.m?`data-open="${x.m}"`:'disabled'}><i>${ico(C[x.c][1])}</i><span><b>${x.n}</b><small>${x.d}</small></span><em>${x.m?'›':'Coming soon'}</em></button>`;
 const sh=(t,g,l)=>`<div class="sh"><h2>${t}</h2>${g?`<button data-go="${g}">${l||'See all'}</button>`:''}</div>`;
@@ -112,7 +112,8 @@ const mount=()=>document.querySelectorAll('iframe[data-thumb]:not([srcdoc])').fo
 let cat=-1,tick;
 const P=(t,b)=>`<div class="page">${sh(t)}${b}</div>`;
 const list=()=>{const s=$('q').value.toLowerCase();return ALL.filter(x=>(cat<0||x.c===cat)&&(x.n+x.d+C[x.c][0]).toLowerCase().includes(s)).sort((a,b)=>!!b.m-!!a.m)};
-const results=()=>cat<0&&!$('q').value?cats():`<div class="cards">${list().map(card).join('')||'<p>No matches.</p>'}</div>`;
+const results=()=>cat<0&&!$('q').value?cats():grouped(list());
+const grouped=l=>{const g=a=>`<div class="cards">${a.map(card).join('')}</div>`;return !l.length?'<p>No matches.</p>':cat>=0&&l.every(x=>x.sub)?[...new Set(l.map(x=>x.sub))].map(s=>sh(s)+g(l.filter(x=>x.sub===s))).join(''):g(l)};
 const V={home,library:()=>P(cat<0?'Categories':C[cat][0],`<input class="ms" id="mq" placeholder="Search models..." aria-label="Search" value="${$('q').value.replace(/"/g,'&quot;')}"><div id="res">${results()}</div>`),
 oxygen:()=>P('Oxygen Devices',`<button class="btn" data-cat="3">Back to Airway & Oxygen</button>`+[...new Set(OXY.map(x=>x.sub))].map(s=>sh(s)+`<div class="cards">${OXY.filter(x=>x.sub===s).map(card).join('')}</div>`).join('')),
 suction:()=>P('Suction and Airways',`<button class="btn" data-cat="3">Back to Airway & Oxygen</button>`+[...new Set(SX.map(x=>x.sub))].map(s=>sh(s)+`<div class="cards">${SX.filter(x=>x.sub===s).map(card).join('')}</div>`).join('')),
