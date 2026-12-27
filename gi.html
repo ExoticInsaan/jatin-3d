@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Stomach and GI Tract in 3D | JatinX Lab</title>
+<style>:root{--bg:#06232a;--panel:#0a2d35;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--fg);font:14px "Instrument Sans",system-ui,sans-serif}
+body{display:flex;flex-direction:column}#stage{position:relative;flex:1;min-height:0;touch-action:none;overflow:hidden}header{position:absolute;top:12px;left:16px;pointer-events:none}header a{pointer-events:auto;color:var(--fg);font-size:13px}h1{font:500 24px Newsreader,serif;margin:4px 0}
+#dock{background:var(--panel);padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;max-height:45%;overflow:auto}button{background:none;color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:7px 10px;margin:0 4px 4px 0;font:inherit;cursor:pointer}button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;padding:0;border-radius:50%;background:#06232acc;border-color:#fff;font-size:12px}#info{min-height:40px}#info b{display:block}label{display:flex;gap:8px}input{flex:1}#phase{height:2.8em;overflow:hidden;line-height:1.4}</style></head><body>
+<div id="stage"><header><a href="index.html" id="back">Back to JatinX Lab</a><h1>Stomach and GI Tract</h1></header></div>
+<div id="dock"><div id="info" aria-live="polite">Tap a numbered dot. Simplified model, not to scale.</div>
+<div><button id="alt" aria-pressed="false">Ryle’s tube</button><button id="anim" aria-pressed="true">Food path</button><button id="lab" aria-pressed="true">Labels</button><button id="reset">Reset view</button></div>
+<details><summary>Quick quiz, 5 questions</summary><div id="qz"></div></details></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=i=>document.getElementById(i),stage=$('stage'),inApp=parent!==window;
+if(inApp)$('back').onclick=e=>{e.preventDefault();parent.postMessage('home','*')};
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.ACESFilmicToneMapping;stage.prepend(R.domElement);
+const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,100),ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.minDistance=6;ctl.maxDistance=30;
+const studio=new THREE.Scene();studio.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x303a50,side:THREE.BackSide})));
+for(const [w,h,x,y,z,i,col] of [[14,5,0,11,4,4,0xffffff],[3,12,-11,2,5,2.6,0xcfe0ff],[3,12,11,3,2,1.8,0xfff0d8],[12,2,0,-4,11,.9,0xffffff],[8,6,2,4,-12,1.4,0x9fbcff]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(i),side:THREE.DoubleSide}));p.position.set(x,y,z);p.lookAt(0,0,0);studio.add(p)}
+S.environment=new THREE.PMREMGenerator(R).fromScene(studio,0.02).texture;
+const sun=new THREE.DirectionalLight(0xfff0e6,1.6);sun.position.set(4,5,6);S.add(sun);const rim=new THREE.DirectionalLight(0xaaccff,1);rim.position.set(-6,2,-4);S.add(rim);
+const M=o=>new THREE.MeshPhysicalMaterial({roughness:.42,clearcoat:.5,clearcoatRoughness:.3,...o}),C=c=>M({color:c});
+const V=a=>new THREE.Vector3(...a),root=new THREE.Group(),extra=new THREE.Group();S.add(root,extra);extra.visible=false;
+const add=(g,m,p=root)=>{const o=new THREE.Mesh(g,m);p.add(o);return o};
+const curve=p=>new THREE.CatmullRomCurve3(p.map(V)),tube=(p,r,m,g)=>add(new THREE.TubeGeometry(curve(p),160,r,16),m,g);
+const ball=(p,r,m,g)=>{const o=add(new THREE.SphereGeometry(r,32,24),m,g);o.position.set(...p);return o};
+const box=(s,p,m,g)=>{const o=add(new THREE.BoxGeometry(...s),m,g);o.position.set(...p);return o};
+const H=10,W=7,wall=C(0xd98a80),small=C(0xd9a08c),large=C(0xc4776a),liver=M({color:0x7a3328,transparent:true,opacity:.75});
+const food=curve([[0,4.8,0],[0,3,0],[.2,1.7,0],[1.5,1.6,0],[1.7,.6,0],[.7,0,.2],[-.6,.1,.2],[-1,-.7,0],[0,-1,.2],[1.2,-1.5,.5],[-1.2,-1.9,.6],[1.2,-2.4,.6],[-1.2,-2.9,.5],[-2.2,-3.3,.2],[-2.3,-1,0],[0,-.7,-.4],[2.4,-1,0],[2.3,-3.3,0],[.9,-3.7,0],[0,-4.3,0],[0,-5,0]]);
+tube([[0,4.8,0],[0,3,0],[.2,1.7,0]],.22,wall);
+const sc=curve([[.2,1.7,0],[1.4,2,0],[2,.9,0],[1.4,.1,.1],[.4,0,.2]]),sg=new THREE.TubeGeometry(sc,80,1,32),a=sg.attributes.position;
+for(let i=0;i<=80;i++){const q=sc.getPointAt(i/80),r=.25+.65*Math.sin(Math.PI*Math.min(1,i/80*1.05))**.8;for(let j=0;j<=32;j++){const n=i*33+j,v=new THREE.Vector3().fromBufferAttribute(a,n).sub(q).multiplyScalar(r).add(q);a.setXYZ(n,v.x,v.y,v.z)}}sg.computeVertexNormals();add(sg,wall);
+tube([[.4,0,.2],[-.6,.1,.2],[-1,-.7,0],[0,-1,.2]],.27,small);
+tube([[0,-1,.2],[1.2,-1.5,.5],[-1,-1.6,.6],[-1.2,-1.9,.6],[1.2,-2,.4],[1.2,-2.4,.6],[-1,-2.5,.7],[-1.2,-2.9,.5],[.8,-3,.6],[-.3,-3.3,.4],[-2.2,-3.3,.2]],.24,small);
+tube([[-2.2,-3.6,.1],[-2.3,-3,.1],[-2.3,-1,0],[-1.6,-.6,-.3],[0,-.7,-.4],[1.7,-.6,-.3],[2.4,-1,0],[2.3,-3.3,0],[.9,-3.7,0],[0,-4.3,0],[0,-5,0]],.4,large);
+tube([[-2.2,-3.6,.1],[-2,-4.2,.3]],.08,large);ball([-1.4,1,.1],1,liver).scale.set(1.7,.85,.8);ball([-1.1,.25,.8],.28,C(0x3f7a46)).scale.y=1.4;
+tube([[-.9,5,.9],[-.2,4.9,.3],[0,4.2,.1],[0,2,.1],[.6,1.5,.3],[1.5,1.1,.3],[1.4,.7,.3]],.07,M({color:0x7fc4ff,emissive:0x143a60}),extra);
+const bolus=[0,1,2,3].map(()=>ball([0,0,0],.17,M({color:0xf2d36b,emissive:0x665500})));
+const onAlt=v=>extra.visible=v,tick=t=>bolus.forEach((b,i)=>b.position.copy(food.getPointAt((t*.05+i/4)%1)));
+const P=[['Oesophagus','Muscular tube, about 25 cm, carrying food to the stomach.',[0,3.2,.3]],['Stomach','Mixes food with acid and enzymes.',[1.6,1,1]],['Liver','Makes bile. Lies mostly on the patient’s right.',[-2.2,1.3,.8]],['Gallbladder','Stores and concentrates bile.',[-1.1,.25,1.1]],
+['Duodenum','First part of the small intestine; bile and pancreatic juice enter here.',[-.9,-.5,.35]],['Jejunum and ileum','Where most nutrients are absorbed.',[.3,-2.2,1]],['Large intestine','Absorbs water and forms stool.',[-2.3,-2,.45]],['Appendix','Small pouch off the caecum, lower right.',[-2,-4.2,.4]],['Rectum','Stores stool before it is passed.',[0,-4.6,.45]],
+['Ryle’s tube path','Nose, pharynx, oesophagus, stomach. Check the position before every feed.',[-.5,5,.7],true]];
+let alt=false,move=true,labels=true,time=0,last=0,lastW=0;
+const pins=P.map(([n,d,at,only],i)=>{const e=document.createElement('button');e.className='pin';e.textContent=i+1;e.setAttribute('aria-label',n);e.onclick=()=>$('info').innerHTML=`<b>${i+1}. ${n}</b>${d}`;stage.append(e);return{e,at,only}});
+const view=()=>{const d=Math.max(H*1.95,W*1.95/cam.aspect);ctl.maxDistance=60;ctl.target.set(0,0,0);cam.position.set(0,d*.08,d);ctl.update()};
+const tog=(id,fn)=>$(id).onclick=e=>{const v=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',v);fn(v)};
+tog('alt',v=>{alt=v;onAlt(v)});tog('anim',v=>move=v);tog('lab',v=>labels=v);$('reset').onclick=view;
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();if(w!==lastW){lastW=w;view()}}).observe(stage);
+R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;if(move)time+=dt;tick(time);ctl.update();R.render(S,cam);
+ for(const p of pins){if(!labels||(p.only&&!alt)){p.e.style.display='none';continue}const s=V(p.at).project(cam);p.e.style.display='';p.e.style.left=(s.x+1)/2*stage.clientWidth+'px';p.e.style.top=(1-s.y)/2*stage.clientHeight+'px'}});
+{const ray=new THREE.Raycaster(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let run=0;ctl.addEventListener('start',()=>run++);
+const glide=(to,at)=>{const p0=cam.position.clone(),c0=ctl.target.clone(),id=++run,s=performance.now();const step=()=>{if(id!==run)return;const u=calm?1:Math.min(1,(performance.now()-s)/550),e=1-(1-u)**3;cam.position.lerpVectors(p0,to,e);ctl.target.lerpVectors(c0,at,e);if(u<1)requestAnimationFrame(step)};step()};
+const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+for(const p of pins)p.e.addEventListener('click',()=>{ray.setFromCamera(new THREE.Vector2(parseFloat(p.e.style.left)/stage.clientWidth*2-1,1-parseFloat(p.e.style.top)/stage.clientHeight*2),cam);
+ const hit=ray.intersectObjects(S.children,true).find(x=>x.object.isMesh&&shown(x.object));const at=hit?hit.point:ray.ray.at(cam.position.distanceTo(ctl.target),new THREE.Vector3());
+ glide(at.clone().add(cam.position.clone().sub(ctl.target).setLength(Math.max(ctl.minDistance,9))),at)})}
+const Q=[["Most nutrients are absorbed in the", ["small intestine", "stomach", "large intestine"]], ["Bile is made by the", ["liver", "gallbladder", "pancreas"]], ["The first part of the small intestine is the", ["duodenum", "jejunum", "ileum"]], ["Water is mainly absorbed from waste in the", ["large intestine", "oesophagus", "stomach"]], ["A Ryle’s tube ends in the", ["stomach", "trachea", "colon"]]];
+let score=0,done=0;for(const [q,o] of Q){const p=document.createElement('p');p.textContent=q+' ';$('qz').append(p);let answered;
+ o.map((t,i)=>[Math.random(),t,i]).sort().forEach(([,t,i])=>{const b=document.createElement('button');b.textContent=t;p.append(b);b.onclick=()=>{if(answered)return;answered=1;b.textContent=(i?'✗ ':'✓ ')+t;score+=!i;if(++done===5){$('qz').append(`Score: ${score}/5`);if(inApp)parent.postMessage({id:'gi',score:`Last score ${score}/5`},'*')}}})}
+if(location.hash==='#quiz'||window.TAB==='Quiz')document.querySelector('details').open=true;
+</script></body></html>
