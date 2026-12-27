@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dissecting Forceps in 3D | JatinX Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D stage, header top-left, info card and controls docked at bottom */
+:root{--bg:#14202a;--panel:rgba(24,38,49,.86);--fg:#eef4f6;--mute:#9fb2bd;--line:rgba(255,255,255,.14);--gc:#2e9e5b;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;margin:0;overflow:hidden}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+canvas{display:block}
+header{position:absolute;top:12px;left:0;padding-left:max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:600 22px "Space Grotesk",system-ui,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;border:1.5px solid #fff;background:rgba(10,20,28,.7);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff;color:#14202a}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:9px}
+#info{min-height:56px;font-size:13.5px;line-height:1.45}
+#info b{font:600 15px "Space Grotesk",sans-serif;display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.c{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:500 13px Inter,sans-serif;cursor:pointer}
+button.c[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.13)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+button:focus-visible,input:focus-visible{outline:2px solid #7fd1ff;outline-offset:2px}
+label{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--gc)}
+#spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Instrument+Sans:wght@400;500;600&family=Newsreader:wght@500&display=swap">
+<style>/* shared skin for the 3D viewer pages */
+:root{--bg:#0c1220;--panel:#111a2c;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}
+body,.pin,button.c{font-family:"Instrument Sans",system-ui,sans-serif}
+h1,#info b{font-family:Newsreader,Georgia,serif!important;font-weight:500!important}
+h1{font-size:30px!important}#info b{font-size:19px!important}
+header .home{display:inline-block;margin-bottom:8px;color:var(--fg);font-size:13px;pointer-events:auto}
+#dock{border-top:3px solid var(--gc)}
+button.c{border-radius:4px}button.c[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#quiz{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;max-height:30vh;overflow:auto}
+#quiz summary{cursor:pointer;font-weight:600}
+#quiz p{margin:10px 0 6px}#quiz button{margin:0 6px 6px 0}
+small.note{color:var(--mute)}
+:root{--fg:#f5f1e8;--mute:#a9b2c7;--line:#2a3654;--gc:#d9b872}
+body,button,.pin{font-family:Sora,system-ui,sans-serif!important}
+header{display:flex;gap:10px;align-items:center}header p{display:none}header h1{font-size:17px}header button{pointer-events:auto;background:none;border:0;color:#f5f1e8;font-size:24px;cursor:pointer}
+.pin{background:#0c1220cc;border:1.5px solid #e6cf9b}.pin[aria-pressed=true]{background:#d9b872;color:#1a1408}
+#tools{position:absolute;left:12px;top:64px;display:grid;gap:8px}#tools button{width:36px;height:36px;border-radius:50%;background:#111a2c;border:1px solid #2a3654;color:#f5f1e8;cursor:pointer}
+#dock{background:#111a2c;border:0;max-height:48%;overflow:auto}#quiz{max-height:none;border:0}#quiz summary{display:none}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr)}#tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a9b2c7;padding:8px;cursor:pointer}#tabs [aria-selected=true]{color:#d9b872;border-color:#d9b872}
+.take{background:#d9b872;color:#1a1408;border:0;border-radius:10px;padding:11px;font-weight:600;cursor:pointer}[data-tab][hidden]{display:none!important}
+@media(min-width:900px){#app{flex-direction:row!important}#dock{width:340px;max-height:none;border-left:1px solid #2a3654}}
+h1,#info b{font-family:Sora,system-ui,sans-serif!important;font-weight:600!important}h1{font-size:18px!important}#info b{font-size:16px!important}
+</style>
+<style>#tabs button{min-height:48px;font-size:15px}button.c{min-height:44px}</style><style>#dock>*{flex-shrink:0}</style><style>select{font:inherit;min-height:40px;background:#111a2c;color:#f5f1e8;border:1px solid #2a3654;border-radius:4px}#spec{line-height:1.45}</style></head><body><div id="app"><div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>Dissecting Forceps</h1><p>Drag to rotate</p></header></div>
+<div id="dock"><div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div><div class="row" id="sizes" role="group" aria-label="Oxygen percentage"></div><div id="spec" aria-live="polite"></div>
+<div class="row"><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+<details id="quiz" data-id="sg-forceps"><summary>Quick quiz</summary><div></div></details></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const stage=document.getElementById('stage'),info=document.getElementById('info');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){info.textContent='This device could not start 3D graphics. Try another browser.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#263656');gr.addColorStop(1,'#0c1220');g.fillStyle=gr;g.fillRect(0,0,512,512);
+scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const camera=new THREE.PerspectiveCamera(30,1,.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);window.zoomOut=()=>{camera.position.sub(controls.target).multiplyScalar(1.2).add(controls.target);controls.update()};
+
+// fine moulded-plastic grain
+const n=document.createElement('canvas');n.width=n.height=256;const nx=n.getContext('2d'),im=nx.createImageData(256,256);
+for(let i=0;i<im.data.length;i+=4){const v=200+Math.random()*55;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}nx.putImageData(im,0,0);
+const grain=new THREE.CanvasTexture(n);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(3,3);
+const P=o=>new THREE.MeshPhysicalMaterial(o);
+const colored=P({color:0x2e9e5b,roughness:.42,roughnessMap:grain,clearcoat:.35,clearcoatRoughness:.3,bumpMap:grain,bumpScale:.15});
+const hubMat=P({color:0x2e9e5b,roughness:.16,transmission:.45,thickness:.5,ior:1.49,clearcoat:.5});
+const white=P({color:0xe9ecec,roughness:.45,roughnessMap:grain,clearcoat:.2});
+const clear=P({color:0xffffff,roughness:.06,transmission:.97,thickness:.25,ior:1.49,clearcoat:1,side:THREE.DoubleSide});
+const ptfe=P({color:0xf4f8fa,roughness:.14,transmission:.82,thickness:.1,ior:1.36,clearcoat:.8});
+const steel=P({color:0xd5dade,metalness:1,roughness:.18,side:THREE.DoubleSide});
+const blood=P({color:0x7c0710,roughness:.2,clearcoat:1});
+
+const $=i=>document.getElementById(i);
+const model=new THREE.Group();scene.add(model);floor.position.y=-4.4;
+function mesh(geo,m,x=0,y=0,z=0,p=model){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+const M=(color,o={})=>P({color,roughness:.35,clearcoat:.5,...o});
+const box=(w,h,d,r,m,x,y,z,p)=>mesh(new RoundedBoxGeometry(w,h,d,6,r),m,x,y,z,p);
+const cyl=(a,b,h,m,x,y,z,p)=>mesh(new THREE.CylinderGeometry(a,b,h,40),m,x,y,z,p);
+function screen(w,h,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;
+ mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx,toneMapped:false}),x,y,z).castShadow=false;
+ return(big,small)=>{const g=c.getContext('2d');g.fillStyle='#b9cdb4';g.fillRect(0,0,c.width,c.height);g.fillStyle='#14241a';g.textAlign='center';g.textBaseline='middle';g.font=`600 ${c.height*.55}px monospace`;g.fillText(big,256,c.height*.43);g.font=`500 ${c.height*.17}px sans-serif`;g.fillText(small,256,c.height*.84);tx.needsUpdate=true}}
+const KIND='forceps';floor.visible=false;
+const Z=Math.PI/2,V=(x,y,z=0)=>new THREE.Vector3(x,y,z),metal=P({color:0xd8dde2,metalness:1,roughness:.22,clearcoat:.4}),dark=M(0x3a424c);
+let anchors={},parts={},update=()=>{};
+const tube=(pts,r,p=model)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a=>V(...a))),80,r,16),metal,0,0,0,p);
+const plate=(pts,t,m=metal,p=model)=>{const s=new THREE.Shape();s.moveTo(...pts[0]);for(const q of pts.slice(1))q.length>2?s.quadraticCurveTo(...q):s.lineTo(...q);
+ const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelThickness:.04,bevelSize:.03,bevelSegments:3,curveSegments:24});g.translate(0,0,-t/2);return mesh(g,m,0,0,0,p)};
+const wipe=()=>{model.children.slice().forEach(o=>{o.traverse(x=>x.geometry&&x.geometry.dispose());model.remove(o)})};
+const pick=(A,build)=>{const go=i=>{[...$('sizes').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));wipe();$('spec').textContent=build(A[i]);view('all')};
+ if(A.length>1)A.forEach((a,i)=>{const b=document.createElement('button');b.className='c';b.textContent=a[0];b.onclick=()=>go(i);$('sizes').append(b)});update=()=>go(0)};
+// two crossing arms with finger rings; jaw length L, curve c, width w
+function ringed(L,c,w,o={}){for(const s of [1,-1]){const z=s*.09;
+  mesh(new THREE.TorusGeometry(.65,.14,16,48),metal,-4.4,s*1.2,z);
+  tube([[-3.85,s*.85,z],[-2.4,s*.4,z],[-1,s*.12,z],[0,0,z],[.5,-s*.12,z]],.15);
+  plate([[0,-s*.22],[.5,-s*.34],[L*.6,-s*(w+.05)+c*.3,L,c-s*.03],[L,c],[L*.5,c*.25,0,s*.06]],.13).position.z=z;
+  if(o.ratchet)box(.22,.62,.09,.03,metal,-3.5+s*.06,s*.42,-z);
+  if(o.teeth)for(let i=1;i<14;i++)mesh(new THREE.BoxGeometry(.04,.12,.1),dark,.5+i*(L-.6)/14,-s*.04+c*(i/14)**2,z);
+  if(o.tooth)mesh(new THREE.ConeGeometry(.08,.25,12),metal,L-.05,c-s*.08,z).rotation.z=s>0?Math.PI:0}
+ cyl(.17,.17,.42,dark,0,0,0).rotation.x=Z;
+ anchors={rings:[-4.4,1.85,.2],shank:[-2.2,.35,.25],joint:[0,0,.35],jaw:[L*.55,c*.3,.25],tip:[L,c,.2]};if(o.ratchet)anchors.ratchet=[-3.4,0,.3]}
+if(KIND==='scalpel'){const B={'10':[3,'Curved belly. Skin incisions.'],'11':[3,'Pointed tip. Stab incision, such as draining an abscess.'],'15':[3,'Small curved edge. Fine, short incisions.'],'22':[4,'Large curved blade. Long incisions.']};
+ parts={handle:['Handle','No. 3 takes blades 10 to 15; No. 4 takes blades 18 to 24.'],grip:['Grip ridges','Stop the fingers slipping.'],fit:['Blade fitting','Load and remove the blade with a needle holder or artery forceps, never fingers.'],edge:['Cutting edge','Pass in a kidney tray and discard into a sharps container.']};
+ pick(Object.keys(B).map(k=>[`Blade ${k}`,k]),([,k])=>{const [h,use]=B[k],w=h===4?.45:.34;
+  plate([[-4.6,-w],[.6,-w],[1,-.16],[2,-.16],[2,.16],[1,.16],[.6,w],[-4.6,w],[-4.95,0,-4.6,-w]],.18);
+  for(let i=0;i<9;i++)box(.07,w*1.5,.24,.02,dark,-3.4+i*.2,0,0);
+  const S={'10':[[.9,-.14],[3.2,-.3],[4.5,-.55,3.9,.35],[2.6,.3],[.9,.18]],'11':[[.9,-.14],[4.4,-.3],[1.8,.55],[.9,.2]],'15':[[.9,-.14],[2.6,-.16],[3.6,-.6,3.5,.05],[3,.2,2.4,.2],[.9,.18]],'22':[[.9,-.16],[3.4,-.4],[5.6,-1,4.8,.6],[3,.45],[.9,.22]]};
+  plate(S[k],.05).position.z=.14;
+  anchors={handle:[-4.2,0,.2],grip:[-2.6,w,.2],fit:[1.3,0,.25],edge:[k==='22'?4.4:3.1,-.35,.2]};return `No. ${h} handle with blade ${k}. ${use}`})}
+if(KIND==='scissors'){const T=[['Mayo straight',2.6,0,.3,'Cutting sutures and dressings near the surface.'],['Mayo curved',2.6,.7,.3,'Cutting tough tissue such as fascia.'],['Metzenbaum',2,.45,.18,'Long shanks, short fine blades. Delicate tissue only.'],['Bandage',3,.9,.26,'Blunt button tip slides under dressings without injuring skin.']];
+ parts={rings:['Finger rings','Thumb and ring finger go through; index finger steadies.'],shank:['Shanks','Give reach and leverage.'],joint:['Pivot screw','Clean and dry here well.'],jaw:['Blades','Never cut anything harder than intended.'],tip:['Tips','Pass closed, handles first.']};
+ pick(T,([n,L,c,w,u])=>{ringed(L,c,w);if(n==='Bandage')mesh(new THREE.SphereGeometry(.17,20,14),metal,L,c,.09);return `${n}: ${u}`})}
+if(KIND==='artery'){const T=[['Mosquito',1.7,0,.12,{},'Small, fine vessels.'],['Spencer Wells',2.4,0,.18,{},'Clamping bleeding vessels.'],['Curved',2.4,.6,.18,{},'Curved jaws reach around vessels.'],['Kocher',2.4,0,.2,{tooth:1},'1 into 2 teeth grip tough tissue. Not for delicate structures.']];
+ parts={rings:['Finger rings','Held like scissors.'],shank:['Shanks','Give reach.'],ratchet:['Ratchet','Locks the jaws closed.'],joint:['Box joint','Clean well before sterilising.'],jaw:['Serrated jaws','Cross ridges hold the tissue.'],tip:['Tip','Clamp only what is needed.']};
+ pick(T,([n,L,c,w,o,u])=>{ringed(L,c,w,{ratchet:1,teeth:1,...o});return `${n}: ${u}`})}
+if(KIND==='needle'){parts={rings:['Finger rings','Or hold in the palm.'],shank:['Long shanks','Give leverage.'],ratchet:['Ratchet','Holds the needle firmly.'],joint:['Joint','Set close to the tip for a strong grip.'],jaw:['Short cross-hatched jaws','Stop the needle rotating.'],tip:['Tip','Grip the needle about two thirds back from its point.'],suture:['Curved needle','Never pick it up with fingers.']};
+ pick([['Mayo-Hegar']],()=>{ringed(1.2,0,.28,{ratchet:1,teeth:1});const n=mesh(new THREE.TorusGeometry(.8,.035,10,60,Math.PI*1.1),metal,.9,.75,0);n.rotation.set(0,0,-Z*1.4);anchors.suture=[1.6,1.1,0];return 'Holds the curved needle while suturing.'})}
+if(KIND==='forceps'){parts={end:['Joined end','Springs open when released.'],grip:['Thumb grip','Hold like a pen in the non-dominant hand.'],arm:['Arms','Squeeze to close.'],tip:['Tips','Teeth or serrations decide the use.']};
+ pick([['Toothed',1],['Non-toothed',0]],([n,t])=>{for(const s of [1,-1]){plate([[-4,0],[-1.5,s*.85],[2.6,s*.3],[4,s*.12],[4,s*.04],[2.4,s*.08],[-1.5,s*.55],[-4,-s*.05]],.4);
+    for(let i=0;i<6;i++)box(.09,.06,.44,.02,dark,-.8+i*.22,s*(.72-i*.028),0);
+    if(t)mesh(new THREE.ConeGeometry(.08,.24,12),metal,3.92,s*.02,s*.08).rotation.z=s>0?Math.PI:0;else for(let i=0;i<5;i++)box(.05,.04,.38,.01,dark,3.3+i*.14,s*(.07-i*.007),0)}
+  anchors={end:[-4,0,.35],grip:[-.3,.85,.3],arm:[1.6,.45,.3],tip:[4,0,.3]};return t?`${n}: grips skin and tough tissue.`:`${n}: for delicate tissue and dressings.`})}
+if(KIND==='retractor'){parts={handle:['Handle','Usually held by the assistant.'],shaft:['Shaft','Keeps the hand out of the field.'],blade:['Right-angled blade','Holds wound edges apart.'],lip:['Turned lip','Keeps tissue from slipping off. Pull gently to avoid injury.']};
+ pick([['Langenbeck']],()=>{plate([[-4.5,-.55],[-1.8,-.3],[3,-.2],[3,.2],[-1.8,.3],[-4.5,.55],[-4.9,0,-4.5,-.55]],.22);
+  const g=box(.16,2,1.1,.06,metal,3.05,-1,0);box(.6,.16,1.1,.05,metal,3.3,-1.95,0);anchors={handle:[-3.9,.5,.2],shaft:[.5,.2,.2],blade:[3.05,-1,.65],lip:[3.55,-1.95,.6]};return 'Used to retract skin and muscle in small to medium wounds.'})}
+let labels=true,lastW=0;
+function view(k){const t=Math.tan(THREE.MathUtils.degToRad(15)),c=new THREE.Vector3();let h;
+ if(k==='all'){const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3());b.getCenter(c);h=Math.max(s.y,s.x/camera.aspect)*1.25}
+ else{c.set(...anchors[k]);h=Math.max(3.2,3.2/camera.aspect)}
+ controls.minDistance=2;controls.maxDistance=90;controls.target.copy(c);camera.position.set(c.x+h*.25,c.y+h*.15,c.z+h/2/t);camera.updateProjectionMatrix();controls.update()}
+const pins={};Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.onclick=()=>{$('info').innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`;for(const j in pins)pins[j].setAttribute('aria-pressed',j===k)};stage.append(b);b.style.position='absolute';pins[k]=b});
+$('reset').onclick=()=>view('all');
+for(const k of ['lab','spin'])$(k).onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);k==='lab'?labels=v:controls.autoRotate=v};
+update();
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(w!==lastW){lastW=w;view('all')}}).observe(stage);
+const q=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);
+ for(const k in pins){q.set(...anchors[k]).project(camera);const s=pins[k].style;s.display=!labels||Math.abs(q.x)>.97||Math.abs(q.y)>.97?'none':'block';s.left=(q.x+1)/2*stage.clientWidth+'px';s.top=(1-q.y)/2*stage.clientHeight+'px'}});
+</script>
+<script type="module">// first option in each question is the correct one; order is shuffled on screen
+const Q={
+"sg-forceps":[["For skin edges use", ["toothed forceps", "non-toothed forceps", "artery forceps"]], ["They have", ["no ratchet", "finger rings", "a screw lock"]], ["They are held like", ["a pen", "a hammer", "scissors"]]],
+'infusion':[
+['A microdrip set usually delivers',['60 drops per mL','20 drops per mL','10 drops per mL']],
+['100 mL/hour with a 20 drops/mL set is about',['33 drops/min','100 drops/min','20 drops/min']],
+['Before priming, the drip chamber should be',['about one third to half full','completely full','empty']],
+['Which set has a mesh filter for clots?',['Blood transfusion set','Microdrip set','Burette set']],
+['The part that controls flow rate is the',['roller clamp','spike','injection port']]]};
+const box=document.getElementById('quiz'),set=Q[box.dataset.id],out=box.querySelector('div');let i=0,score=0;
+function show(){
+ if(i===set.length){out.innerHTML=`<p>You scored ${score} of ${set.length}.</p><button class="c">Try again</button>`;out.querySelector('button').onclick=()=>{i=score=0;show()};return}
+ const [q,o]=set[i];out.innerHTML=`<p>${q}</p>`;
+ o.map((t,k)=>[Math.random(),t,k]).sort((a,b)=>a[0]-b[0]).forEach(([,t,k])=>{const b=document.createElement('button');b.className='c';b.textContent=t;
+  b.onclick=()=>{if(!k)score++;out.innerHTML=`<p>${k?'Not quite. Answer: '+o[0]:'Correct.'}</p><button class="c">Continue</button>`;out.querySelector('button').onclick=()=>{i++;show()}};out.append(b)})}
+show();
+</script>
+<script type="module">const $=s=>document.querySelector(s),dock=$('#dock'),id=$('#quiz').dataset.id;
+const about={"sg-forceps":"Dissecting Forceps: Toothed and non-toothed. Explore the parts and settings under Parts.",'infusion':'An IV infusion set carries fluid from a bag to the patient. Pick a set type and adjust the roller clamp under Parts.','syringe':'A syringe and needle are used to draw up and inject medicines. Pick a syringe, needle or injection route under Parts.','iv-cannula':'A small plastic tube inserted into a vein for giving fluids, medicines or collecting blood. Available gauges: 14G to 26G.','sphygmomanometer':'An instrument for measuring blood pressure, using an inflatable cuff and a mercury column.'};
+const back=$('header .home');back.outerHTML='<button aria-label="Back">←</button>';$('header button').onclick=()=>parent.postMessage('home','*');
+const kids=[...dock.children];
+const tabs=document.createElement('div');tabs.id='tabs';tabs.innerHTML=['About','Parts','Quiz'].map(t=>`<button>${t}</button>`).join('');
+const intro=document.createElement('p');intro.textContent=about[id];intro.dataset.tab='About';
+const take=document.createElement('button');take.className='take';take.textContent='Show Parts';take.dataset.tab='About';
+kids.forEach(k=>k.dataset.tab=k.id==='quiz'?'Quiz':'Parts');dock.prepend(tabs,intro,take);
+function show(t){[...tabs.children].forEach(b=>b.setAttribute('aria-selected',b.textContent===t));dock.querySelectorAll(':scope>[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('#quiz').open=true}
+tabs.onclick=e=>e.target.tagName==='BUTTON'&&show(e.target.textContent);take.onclick=()=>show('Parts');
+document.querySelectorAll('.pin').forEach(p=>p.addEventListener('click',()=>show('Parts')));
+show('Parts');
+new MutationObserver(()=>{const m=$('#quiz').textContent.match(/You scored (\d of \d)/);if(m)parent.postMessage({id,score:m[1]},'*')}).observe($('#quiz'),{childList:true,subtree:true});
+</script>
+</body>
+</html>
