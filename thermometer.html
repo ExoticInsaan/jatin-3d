@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thermometer in 3D | JatinX Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D stage, header top-left, info card and controls docked at bottom */
+:root{--bg:#14202a;--panel:rgba(24,38,49,.86);--fg:#eef4f6;--mute:#9fb2bd;--line:rgba(255,255,255,.14);--gc:#2e9e5b;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;margin:0;overflow:hidden}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+canvas{display:block}
+header{position:absolute;top:12px;left:0;padding-left:max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:600 22px "Space Grotesk",system-ui,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;border:1.5px solid #fff;background:rgba(10,20,28,.7);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff;color:#14202a}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:9px}
+#info{min-height:56px;font-size:13.5px;line-height:1.45}
+#info b{font:600 15px "Space Grotesk",sans-serif;display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.c{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:500 13px Inter,sans-serif;cursor:pointer}
+button.c[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.13)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+button:focus-visible,input:focus-visible{outline:2px solid #7fd1ff;outline-offset:2px}
+label{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--gc)}
+#spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Instrument+Sans:wght@400;500;600&family=Newsreader:wght@500&display=swap">
+<style>/* shared skin for the 3D viewer pages */
+:root{--bg:#0c1220;--panel:#111a2c;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}
+body,.pin,button.c{font-family:"Instrument Sans",system-ui,sans-serif}
+h1,#info b{font-family:Newsreader,Georgia,serif!important;font-weight:500!important}
+h1{font-size:30px!important}#info b{font-size:19px!important}
+header .home{display:inline-block;margin-bottom:8px;color:var(--fg);font-size:13px;pointer-events:auto}
+#dock{border-top:3px solid var(--gc)}
+button.c{border-radius:4px}button.c[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#quiz{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;max-height:30vh;overflow:auto}
+#quiz summary{cursor:pointer;font-weight:600}
+#quiz p{margin:10px 0 6px}#quiz button{margin:0 6px 6px 0}
+small.note{color:var(--mute)}
+:root{--fg:#f5f1e8;--mute:#a9b2c7;--line:#2a3654;--gc:#d9b872}
+body,button,.pin{font-family:Sora,system-ui,sans-serif!important}
+header{display:flex;gap:10px;align-items:center}header p{display:none}header h1{font-size:17px}header button{pointer-events:auto;background:none;border:0;color:#f5f1e8;font-size:24px;cursor:pointer}
+.pin{background:#0c1220cc;border:1.5px solid #e6cf9b}.pin[aria-pressed=true]{background:#d9b872;color:#1a1408}
+#tools{position:absolute;left:12px;top:64px;display:grid;gap:8px}#tools button{width:36px;height:36px;border-radius:50%;background:#111a2c;border:1px solid #2a3654;color:#f5f1e8;cursor:pointer}
+#dock{background:#111a2c;border:0;max-height:48%;overflow:auto}#quiz{max-height:none;border:0}#quiz summary{display:none}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr)}#tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a9b2c7;padding:8px;cursor:pointer}#tabs [aria-selected=true]{color:#d9b872;border-color:#d9b872}
+.take{background:#d9b872;color:#1a1408;border:0;border-radius:10px;padding:11px;font-weight:600;cursor:pointer}[data-tab][hidden]{display:none!important}
+@media(min-width:900px){#app{flex-direction:row!important}#dock{width:340px;max-height:none;border-left:1px solid #2a3654}}
+h1,#info b{font-family:Sora,system-ui,sans-serif!important;font-weight:600!important}h1{font-size:18px!important}#info b{font-size:16px!important}
+</style>
+<style>#tabs button{min-height:48px;font-size:15px}button.c{min-height:44px}</style><style>#dock>*{flex-shrink:0}</style><style>select{font:inherit;min-height:40px;background:#111a2c;color:#f5f1e8;border:1px solid #2a3654;border-radius:4px}#spec{line-height:1.45}</style></head>
+<body>
+<div id="app">
+ <div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>Thermometer</h1><p>Drag to rotate</p></header></div>
+ <div id="dock">
+<div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div>
+<label>Temperature <input id="val" type="range" min="34" max="41" step="0.1" value="37"></label>
+<div id="spec" aria-live="polite"></div>
+<div class="row"><button class="c" id="zs">Screen</button><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+<details id="quiz" data-id="thermometer"><summary>Quick quiz, 5 questions</summary><div></div></details>
+</div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const stage=document.getElementById('stage'),info=document.getElementById('info');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){info.textContent='This device could not start 3D graphics. Try another browser.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#263656');gr.addColorStop(1,'#0c1220');g.fillStyle=gr;g.fillRect(0,0,512,512);
+scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const camera=new THREE.PerspectiveCamera(30,1,.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);window.zoomOut=()=>{camera.position.sub(controls.target).multiplyScalar(1.2).add(controls.target);controls.update()};
+
+// fine moulded-plastic grain
+const n=document.createElement('canvas');n.width=n.height=256;const nx=n.getContext('2d'),im=nx.createImageData(256,256);
+for(let i=0;i<im.data.length;i+=4){const v=200+Math.random()*55;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}nx.putImageData(im,0,0);
+const grain=new THREE.CanvasTexture(n);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(3,3);
+const P=o=>new THREE.MeshPhysicalMaterial(o);
+const colored=P({color:0x2e9e5b,roughness:.42,roughnessMap:grain,clearcoat:.35,clearcoatRoughness:.3,bumpMap:grain,bumpScale:.15});
+const hubMat=P({color:0x2e9e5b,roughness:.16,transmission:.45,thickness:.5,ior:1.49,clearcoat:.5});
+const white=P({color:0xe9ecec,roughness:.45,roughnessMap:grain,clearcoat:.2});
+const clear=P({color:0xffffff,roughness:.06,transmission:.97,thickness:.25,ior:1.49,clearcoat:1,side:THREE.DoubleSide});
+const ptfe=P({color:0xf4f8fa,roughness:.14,transmission:.82,thickness:.1,ior:1.36,clearcoat:.8});
+const steel=P({color:0xd5dade,metalness:1,roughness:.18,side:THREE.DoubleSide});
+const blood=P({color:0x7c0710,roughness:.2,clearcoat:1});
+
+const $=i=>document.getElementById(i);
+const model=new THREE.Group();scene.add(model);floor.position.y=-4.4;
+function mesh(geo,m,x=0,y=0,z=0,p=model){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+const M=(color,o={})=>P({color,roughness:.35,clearcoat:.5,...o});
+const box=(w,h,d,r,m,x,y,z,p)=>mesh(new RoundedBoxGeometry(w,h,d,6,r),m,x,y,z,p);
+const cyl=(a,b,h,m,x,y,z,p)=>mesh(new THREE.CylinderGeometry(a,b,h,40),m,x,y,z,p);
+function screen(w,h,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*h/w);const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;
+ mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx,toneMapped:false}),x,y,z).castShadow=false;
+ return(big,small)=>{const g=c.getContext('2d');g.fillStyle='#b9cdb4';g.fillRect(0,0,c.width,c.height);g.fillStyle='#14241a';g.textAlign='center';g.textBaseline='middle';g.font=`600 ${c.height*.55}px monospace`;g.fillText(big,256,c.height*.43);g.font=`500 ${c.height*.17}px sans-serif`;g.fillText(small,256,c.height*.84);tx.needsUpdate=true}}
+const body=M(0xf2f4f5),blue=M(0x2468c9),metal=M(0xd5dade,{metalness:1,roughness:.2}),Z=Math.PI/2;
+box(4.6,1.15,.62,.3,body,-.4,0,0);box(1.1,1.18,.66,.3,blue,-3.05,0,0);
+cyl(.3,.45,1.5,body,2.6,0,0).rotation.z=-Z;cyl(.19,.3,1.5,body,4.05,0,0).rotation.z=-Z;
+cyl(.15,.17,.7,metal,5.1,0,0).rotation.z=-Z;mesh(new THREE.SphereGeometry(.155,24,16),metal,5.45,0,0);
+const show=screen(2.1,.74,.45,0,.32);box(2.3,.9,.05,.02,M(0x33414c),.45,0,.285);
+cyl(.3,.3,.14,M(0x2e9e5b),-1.6,0,.34).rotation.x=Z;
+const anchors={screen:[.45,.8,.3],button:[-1.6,0,.45],tip:[5.45,0,.2],probe:[3.5,0,.35],cap:[-3.05,0,.4]};
+const parts={screen:['Display','Shows the reading. Wait for the beep before reading it.'],button:['Power button','Switches on. Check the self-test and that the last reading has cleared.'],tip:['Sensor tip','Metal tip that senses temperature. Disinfect before and after use and use a probe cover if policy requires.'],probe:['Probe','Goes under the tongue (posterior sublingual pocket) or in the axilla.'],cap:['Battery cap','Holds the battery. A weak battery can give errors.']};
+function update(){const v=+$('val').value;show(v.toFixed(1)+'°C',(v*9/5+32).toFixed(1)+' °F');
+ $('spec').textContent=`${v.toFixed(1)} °C: ${v<35?'hypothermia range':v<36.5?'below the usual range':v<=37.5?'usual range':v<38?'raised':'fever range'}. Guide for adult oral readings; site and age change the range.`}
+let labels=true,lastW=0;
+function view(k){const t=Math.tan(THREE.MathUtils.degToRad(15)),c=new THREE.Vector3();let h;
+ if(k==='all'){const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3());b.getCenter(c);h=Math.max(s.y,s.x/camera.aspect)*1.25}
+ else{c.set(...anchors[k]);h=Math.max(3.2,3.2/camera.aspect)}
+ controls.minDistance=2;controls.maxDistance=90;controls.target.copy(c);camera.position.set(c.x+h*.25,c.y+h*.15,c.z+h/2/t);camera.updateProjectionMatrix();controls.update()}
+const pins={};Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.onclick=()=>{$('info').innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`;for(const j in pins)pins[j].setAttribute('aria-pressed',j===k)};stage.append(b);b.style.position='absolute';pins[k]=b});
+$('val').oninput=update;$('reset').onclick=()=>view('all');$('zs').onclick=()=>view('screen');
+for(const k of ['lab','spin'])$(k).onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);k==='lab'?labels=v:controls.autoRotate=v};
+update();
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(w!==lastW){lastW=w;view('all')}}).observe(stage);
+const q=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);
+ for(const k in pins){q.set(...anchors[k]).project(camera);const s=pins[k].style;s.display=!labels||Math.abs(q.x)>.97||Math.abs(q.y)>.97?'none':'block';s.left=(q.x+1)/2*stage.clientWidth+'px';s.top=(1-q.y)/2*stage.clientHeight+'px'}});
+</script>
+<script type="module">// first option in each question is the correct one; order is shuffled on screen
+const Q={
+"thermometer":[["A common adult fever threshold is", ["38.0 °C", "36.5 °C", "37.0 °C"]], ["Where does the probe go for an oral reading?", ["Under the tongue, to one side at the back", "On top of the tongue", "Between teeth and lip"]], ["Compared with oral, an axillary reading is usually", ["lower", "higher", "exactly the same"]], ["Before reading a digital thermometer, wait for", ["the beep", "ten minutes", "the screen to go blank"]], ["Oral temperature is avoided in", ["an unconscious patient", "a cooperative adult", "a seated visitor"]]],
+'infusion':[
+['A microdrip set usually delivers',['60 drops per mL','20 drops per mL','10 drops per mL']],
+['100 mL/hour with a 20 drops/mL set is about',['33 drops/min','100 drops/min','20 drops/min']],
+['Before priming, the drip chamber should be',['about one third to half full','completely full','empty']],
+['Which set has a mesh filter for clots?',['Blood transfusion set','Microdrip set','Burette set']],
+['The part that controls flow rate is the',['roller clamp','spike','injection port']]]};
+const box=document.getElementById('quiz'),set=Q[box.dataset.id],out=box.querySelector('div');let i=0,score=0;
+function show(){
+ if(i===set.length){out.innerHTML=`<p>You scored ${score} of ${set.length}.</p><button class="c">Try again</button>`;out.querySelector('button').onclick=()=>{i=score=0;show()};return}
+ const [q,o]=set[i];out.innerHTML=`<p>${q}</p>`;
+ o.map((t,k)=>[Math.random(),t,k]).sort((a,b)=>a[0]-b[0]).forEach(([,t,k])=>{const b=document.createElement('button');b.className='c';b.textContent=t;
+  b.onclick=()=>{if(!k)score++;out.innerHTML=`<p>${k?'Not quite. Answer: '+o[0]:'Correct.'}</p><button class="c">Continue</button>`;out.querySelector('button').onclick=()=>{i++;show()}};out.append(b)})}
+show();
+</script>
+<script type="module">const $=s=>document.querySelector(s),dock=$('#dock'),id=$('#quiz').dataset.id;
+const about={"thermometer":"Digital thermometer. Change the temperature under Parts and practise reading it.",'infusion':'An IV infusion set carries fluid from a bag to the patient. Pick a set type and adjust the roller clamp under Parts.','syringe':'A syringe and needle are used to draw up and inject medicines. Pick a syringe, needle or injection route under Parts.','iv-cannula':'A small plastic tube inserted into a vein for giving fluids, medicines or collecting blood. Available gauges: 14G to 26G.','sphygmomanometer':'An instrument for measuring blood pressure, using an inflatable cuff and a mercury column.'};
+const back=$('header .home');back.outerHTML='<button aria-label="Back">←</button>';$('header button').onclick=()=>parent.postMessage('home','*');
+const kids=[...dock.children];
+const tabs=document.createElement('div');tabs.id='tabs';tabs.innerHTML=['About','Parts','Quiz'].map(t=>`<button>${t}</button>`).join('');
+const intro=document.createElement('p');intro.textContent=about[id];intro.dataset.tab='About';
+const take=document.createElement('button');take.className='take';take.textContent='Show Parts';take.dataset.tab='About';
+kids.forEach(k=>k.dataset.tab=k.id==='quiz'?'Quiz':'Parts');dock.prepend(tabs,intro,take);
+function show(t){[...tabs.children].forEach(b=>b.setAttribute('aria-selected',b.textContent===t));dock.querySelectorAll(':scope>[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('#quiz').open=true}
+tabs.onclick=e=>e.target.tagName==='BUTTON'&&show(e.target.textContent);take.onclick=()=>show('Parts');
+document.querySelectorAll('.pin').forEach(p=>p.addEventListener('click',()=>show('Parts')));
+show('Parts');
+new MutationObserver(()=>{const m=$('#quiz').textContent.match(/You scored (\d of \d)/);if(m)parent.postMessage({id,score:m[1]},'*')}).observe($('#quiz'),{childList:true,subtree:true});
+</script>
+</body>
+</html>
