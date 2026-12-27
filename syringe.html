@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Syringe and needle in 3D | JatinX Lab</title>
+<meta name="claude:search" content="An interactive 3D syringe and needle study model with syringe types, sizes, needle gauges, injection routes, a plunger slider and a quiz.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D stage, header top-left, info card and controls docked at bottom */
+:root{--bg:#14202a;--panel:rgba(24,38,49,.86);--fg:#eef4f6;--mute:#9fb2bd;--line:rgba(255,255,255,.14);--gc:#2e9e5b;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;margin:0;overflow:hidden}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+canvas{display:block}
+header{position:absolute;top:12px;left:0;padding-left:max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:600 22px "Space Grotesk",system-ui,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;border:1.5px solid #fff;background:rgba(10,20,28,.7);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff;color:#14202a}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:9px}
+#info{min-height:56px;font-size:13.5px;line-height:1.45}
+#info b{font:600 15px "Space Grotesk",sans-serif;display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.c{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:500 13px Inter,sans-serif;cursor:pointer}
+button.c[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.13)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+button:focus-visible,input:focus-visible{outline:2px solid #7fd1ff;outline-offset:2px}
+label{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--gc)}
+#spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Instrument+Sans:wght@400;500;600&family=Newsreader:wght@500&display=swap">
+<style>/* shared skin for the 3D viewer pages */
+:root{--bg:#0c1220;--panel:#111a2c;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}
+body,.pin,button.c{font-family:"Instrument Sans",system-ui,sans-serif}
+h1,#info b{font-family:Newsreader,Georgia,serif!important;font-weight:500!important}
+h1{font-size:30px!important}#info b{font-size:19px!important}
+header .home{display:inline-block;margin-bottom:8px;color:var(--fg);font-size:13px;pointer-events:auto}
+#dock{border-top:3px solid var(--gc)}
+button.c{border-radius:4px}button.c[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#quiz{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;max-height:30vh;overflow:auto}
+#quiz summary{cursor:pointer;font-weight:600}
+#quiz p{margin:10px 0 6px}#quiz button{margin:0 6px 6px 0}
+small.note{color:var(--mute)}
+:root{--fg:#f5f1e8;--mute:#a9b2c7;--line:#2a3654;--gc:#d9b872}
+body,button,.pin{font-family:Sora,system-ui,sans-serif!important}
+header{display:flex;gap:10px;align-items:center}header p{display:none}header h1{font-size:17px}header button{pointer-events:auto;background:none;border:0;color:#f5f1e8;font-size:24px;cursor:pointer}
+.pin{background:#0c1220cc;border:1.5px solid #e6cf9b}.pin[aria-pressed=true]{background:#d9b872;color:#1a1408}
+#tools{position:absolute;left:12px;top:64px;display:grid;gap:8px}#tools button{width:36px;height:36px;border-radius:50%;background:#111a2c;border:1px solid #2a3654;color:#f5f1e8;cursor:pointer}
+#dock{background:#111a2c;border:0;max-height:48%;overflow:auto}#quiz{max-height:none;border:0}#quiz summary{display:none}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr)}#tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a9b2c7;padding:8px;cursor:pointer}#tabs [aria-selected=true]{color:#d9b872;border-color:#d9b872}
+.take{background:#d9b872;color:#1a1408;border:0;border-radius:10px;padding:11px;font-weight:600;cursor:pointer}[data-tab][hidden]{display:none!important}
+@media(min-width:900px){#app{flex-direction:row!important}#dock{width:340px;max-height:none;border-left:1px solid #2a3654}}
+h1,#info b{font-family:Sora,system-ui,sans-serif!important;font-weight:600!important}h1{font-size:18px!important}#info b{font-size:16px!important}
+</style>
+<style>#tabs button{min-height:48px;font-size:15px}button.c{min-height:44px}</style><style>#dock>*{flex-shrink:0}</style><style>select{font:inherit;min-height:40px;background:#111a2c;color:#f5f1e8;border:1px solid #2a3654;border-radius:4px}#spec{line-height:1.45}label:has(#gauge),label:has(#len){display:none}</style></head>
+<body>
+<div id="app">
+ <div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>Syringe and Needle</h1><p>Drag to rotate, pinch or scroll to zoom</p></header></div>
+ <div id="dock">
+<div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div>
+<div class="row"><label>Injection <select id="route"></select></label><label>Syringe <select id="type"></select></label><label>Size <select id="size"></select></label></div><div class="row"><label>Gauge <select id="gauge"></select></label><label>Length <select id="len"></select></label><label>Needle <select id="ntype"></select></label></div>
+<label>Plunger <input id="fill" type="range" min="0" max="5" step="0.2"> <span id="ml"></span></label>
+<div id="spec" aria-live="polite"></div>
+<div class="row"><button class="c" id="ndl" aria-pressed="true">Needle attached</button><button class="c" id="cap" aria-pressed="false">Needle cap</button><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="zoom">Read scale</button><button class="c" id="reset">Reset view</button></div>
+<details id="quiz" data-id="syringe"><summary>Quick quiz, 5 questions</summary><div></div></details>
+</div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const stage=document.getElementById('stage'),info=document.getElementById('info');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){info.textContent='This device could not start 3D graphics. Try another browser.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#263656');gr.addColorStop(1,'#0c1220');g.fillStyle=gr;g.fillRect(0,0,512,512);
+scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const camera=new THREE.PerspectiveCamera(30,1,.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);window.zoomOut=()=>{camera.position.sub(controls.target).multiplyScalar(1.2).add(controls.target);controls.update()};
+
+// fine moulded-plastic grain
+const n=document.createElement('canvas');n.width=n.height=256;const nx=n.getContext('2d'),im=nx.createImageData(256,256);
+for(let i=0;i<im.data.length;i+=4){const v=200+Math.random()*55;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}nx.putImageData(im,0,0);
+const grain=new THREE.CanvasTexture(n);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(3,3);
+const P=o=>new THREE.MeshPhysicalMaterial(o);
+const colored=P({color:0x2e9e5b,roughness:.42,roughnessMap:grain,clearcoat:.35,clearcoatRoughness:.3,bumpMap:grain,bumpScale:.15});
+const hubMat=P({color:0x2e9e5b,roughness:.16,transmission:.45,thickness:.5,ior:1.49,clearcoat:.5});
+const white=P({color:0xe9ecec,roughness:.45,roughnessMap:grain,clearcoat:.2});
+const clear=P({color:0xffffff,roughness:.06,transmission:.97,thickness:.25,ior:1.49,clearcoat:1,side:THREE.DoubleSide});
+const ptfe=P({color:0xf4f8fa,roughness:.14,transmission:.82,thickness:.1,ior:1.36,clearcoat:.8});
+const steel=P({color:0xd5dade,metalness:1,roughness:.18,side:THREE.DoubleSide});
+const blood=P({color:0x7c0710,roughness:.2,clearcoat:1});
+
+const V=(r,x)=>new THREE.Vector2(r,x);
+function lathe(pts,mat,parent,x=0){const geo=new THREE.LatheGeometry(pts.map(p=>V(p[0],p[1])),96);geo.rotateZ(-Math.PI/2);
+ const m=new THREE.Mesh(geo,mat);m.position.x=x;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+// solid-looking band with rounded edges, running along x from a to b
+function band(a,b,r,mat,parent,e=.035){return lathe([[0,a],[r-e,a],[r-e*.3,a+e*.3],[r,a+e],[r,b-e],[r-e*.3,b-e*.3],[r-e,b],[0,b]],mat,parent)}
+function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+
+const $=i=>document.getElementById(i);
+const liquid=P({color:0x6fd0ff,transparent:true,opacity:.55,roughness:.1,depthWrite:false}),rubber=P({color:0x1b1d20,roughness:.6}),glassy=P({color:0xffffff,transparent:true,opacity:.2,roughness:.05,clearcoat:1,depthWrite:false,side:THREE.DoubleSide});
+const SIZE={1:[.26,6,.01,.1],0.3:[.22,5,.01,.05],0.5:[.23,5.5,.01,.1],2:[.46,4.6,.1,.5],3:[.5,5.2,.1,.5],5:[.65,5.4,.2,1],10:[.8,6.2,.2,1],20:[1.02,7,1,5],50:[1.45,8.4,1,10],60:[1.5,9,1,10]}; // radius, length, small step, numbered step (mL)
+const TYPES={'Luer slip':[[1,2,3,5,10,20,50],'Needle pushes on. Quick to use for routine injections and drawing up.'],
+'Luer lock':[[1,3,5,10,20,50],'Needle screws into a collar, so it cannot blow off under pressure. Used for IV drugs, infusions and cytotoxics.'],
+'Insulin (U-100)':[[0.3,0.5,1],'Marked in units (100 units = 1 mL), usually with a fixed fine needle and orange cap. Use only for U-100 insulin.'],
+'Tuberculin':[[1],'1 mL with 0.01 mL marks for very small doses, such as Mantoux and allergy tests.'],
+'Auto-disable':[[0.5],'Locks or breaks after one injection so it cannot be reused. Used for immunisation.'],
+'Catheter tip':[[20,50,60],'Long tapered nozzle for irrigation and tubes. No needle.'],
+'Oral / enteral':[[1,3,5,10,20],'Purple, for medicines by mouth or feeding tube. Never use for injections.']};
+const NEEDLE={16:[1.6,'#f2f2f2'],18:[1.2,'#e78ab0'],19:[1.1,'#e8d9b0'],20:[.9,'#f2cc1f'],21:[.8,'#2e9e5b'],22:[.7,'#1c1c1c'],23:[.6,'#2468c9'],24:[.55,'#8a4fb3'],25:[.5,'#e8731a'],26:[.45,'#8a5a32'],27:[.4,'#8b9298'],29:[.33,'#d33a3a'],30:[.3,'#f2cc1f'],31:[.25,'#cfd6dc']};
+const NTYPE={Hypodermic:'Regular long bevel. The usual needle for injections.','Short bevel':'Shorter, steeper bevel, often chosen for IV use.','Blunt fill':'No sharp point. For drawing up only, never for injecting.',Butterfly:'Winged needle with tubing, for short infusions and difficult or small veins.',Spinal:'Long needle with a stylet for lumbar puncture, done by a trained doctor.'};
+const ROUTE={None:null,Intradermal:[10,.2,'Tuberculin',1,26,13,'5 to 15°, bevel up, just under the epidermis. A small bleb should appear. About 0.1 mL.'],
+Subcutaneous:[45,.8,'Luer slip',2,25,16,'45 to 90° into the fat layer of a pinched fold, depending on needle length and body build.'],
+Intramuscular:[90,2.1,'Luer slip',5,23,25,'90° into muscle: ventrogluteal, vastus lateralis or deltoid. Choose length for the patient.'],
+Intravenous:[25,.75,'Luer lock',10,21,38,'15 to 30°, bevel up, into the vein. Check blood return, then inject at the prescribed rate.']};
+const fill=$('fill'),opt=(id,a)=>{$(id).innerHTML='';a.forEach(v=>$(id).add(new Option(id==='size'?v+' mL':id==='gauge'?v+'G':id==='len'?v+' mm':v,v)))};
+opt('type',Object.keys(TYPES));opt('gauge',Object.keys(NEEDLE));opt('len',[6,8,13,16,19,25,38,50,90]);opt('ntype',Object.keys(NTYPE));opt('route',Object.keys(ROUTE));
+let model=new THREE.Group(),syr,plunger,liq,ndl,cap,anchors={},labels=true,Lc,cp,sticky=false;scene.add(model);
+function build(){
+ model.traverse(o=>{o.geometry&&o.geometry.dispose()});scene.remove(model);model=new THREE.Group();scene.add(model);syr=new THREE.Group();model.add(syr);
+ const type=$('type').value;cp=+$('size').value;const [r,L,step,major]=SIZE[cp],ins=type[0]==='I',cath=type[0]==='C',oral=type[0]==='O',none=cath||oral;Lc=L*.82;
+ for(const k of ['gauge','len','ntype','route'])$(k).disabled=none;$('ndl').disabled=$('cap').disabled=none;
+ 
+ $('ntype').disabled=none||ins;if(ins)$('ntype').value='Hypodermic';
+ if($('route').value==='None'){const d=ins?[30,8]:type==='Tuberculin'?[26,13]:{Hypodermic:[23,25],'Short bevel':[21,38],'Blunt fill':[18,38],Butterfly:[23,19],Spinal:[22,90]}[$('ntype').value];$('gauge').value=d[0];$('len').value=d[1]}
+ const trim=P({color:oral?0x8a4fb3:0xe9ecec,roughness:.4}),g=+$('gauge').value,[od,col]=NEEDLE[g],hubC=P({color:ins?0xe8731a:col,roughness:.35});
+ // barrel, shoulder and flange
+ lathe([[r,-L],[r,0],[r*.55,.12]],glassy,syr);mesh(new THREE.TorusGeometry(r,.04,12,64),trim,syr,-L).rotation.y=Math.PI/2;
+ const fl=mesh(new THREE.BoxGeometry(.14,r*2+.3,r*2+.9),trim,syr,-L-.05);fl.material=glassy;
+ for(const s of [1,-1])mesh(new THREE.BoxGeometry(.16,.1,r*2+.9),trim,syr,-L-.05,s*(r+.14));
+ // scale
+ const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*Lc/(2*Math.PI*r));const x=c.getContext('2d');x.fillStyle='#0b1220';x.textBaseline='middle';x.font='bold 70px sans-serif';
+ const n=Math.round(cp/step),every=Math.round(major/step);
+ for(let i=0;i<=n;i++){const y=6+i/n*(c.height-12),big=i%every===0;x.fillRect(400,y-3,big?150:80,big?8:5);if(big){x.save();x.translate(610,y);x.rotate(-Math.PI/2);x.textAlign='center';x.fillText(ins?Math.round(i*step*100):+(i*step).toFixed(2),0,0);x.restore()}}
+ x.save();x.translate(330,c.height-90);x.rotate(-Math.PI/2);x.textAlign='center';x.fillText(ins?'units':'mL',0,0);x.restore();
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+ const sc=new THREE.CylinderGeometry(r*1.012,r*1.012,Lc,96,1,true,-Math.PI,Math.PI*2);sc.rotateZ(-Math.PI/2);
+ mesh(sc,new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}),syr,-Lc/2);
+ // nozzle
+ const nl=cath?1.6:.55,nr=cath?.32:.2;lathe([[nr,.1],[cath?.13:.16,nl+.1],[0,nl+.1]],trim,syr);
+ if(type==='Luer lock'){lathe([[.34,.1],[.34,.6],[.3,.6],[.3,.1]],trim,syr);for(let i=0;i<3;i++)mesh(new THREE.TorusGeometry(.3,.02,8,48),trim,syr,.25+i*.12).rotation.y=Math.PI/2}
+ // plunger, seal and liquid
+ plunger=new THREE.Group();syr.add(plunger);const seal=Math.min(.35,r*.6);
+ lathe([[0,0],[r*.5,0],[r*.96,-.08],[r*.96,-seal],[0,-seal]],rubber,plunger);
+ const rl=L+.5,rod=P({color:ins?0xe8731a:oral?0x8a4fb3:0xdfe4e8,roughness:.4});
+ for(const a of [0,Math.PI/2])mesh(new THREE.BoxGeometry(rl,r*1.5,.07),rod,plunger,-seal-rl/2).rotation.x=a;
+ mesh(new THREE.CylinderGeometry(r+.12,r+.12,.16,48),rod,plunger,-seal-rl-.05).rotation.z=Math.PI/2;
+ const lg=new THREE.CylinderGeometry(r*.94,r*.94,1,48);lg.rotateZ(-Math.PI/2);liq=mesh(lg,liquid,syr);
+ // needle
+ ndl=new THREE.Group();ndl.position.x=nl+.1;syr.add(ndl);const len=+$('len').value/10,a=od/20,nt=$('ntype').value;
+ lathe([[.17,-.4],[.26,-.3],[.24,.05],[.14,.35],[a+.03,.5],[0,.5]],hubC,ndl);
+ for(const z of [0,Math.PI/2])mesh(new THREE.BoxGeometry(.5,.56,.05),hubC,ndl,-.08).rotation.x=z;
+ let start=.45;
+ if(nt==='Butterfly'){for(const s of [1,-1]){const w=mesh(new THREE.BoxGeometry(.5,.07,.8),hubC,ndl,.3,0,s*.55);w.rotation.x=s*.15}
+  const cv=new THREE.CatmullRomCurve3([[-.4,0,0],[-1,-.6,.8],[-2,-.8,1.4],[-3,-.3,1.2]].map(q=>new THREE.Vector3(...q)));mesh(new THREE.TubeGeometry(cv,60,.1,16),ptfe,ndl);syr.position.set(0,0,0)}
+ const geo=new THREE.CylinderGeometry(a,a,len,48,8,true);geo.rotateZ(-Math.PI/2);
+ const bev=nt==='Hypodermic'||nt==='Butterfly'||nt==='Spinal'?4.5:nt==='Short bevel'?2.5:0;
+ const p=geo.attributes.position;for(let i=0;i<p.count;i++)if(p.getX(i)>len/2-.001)p.setX(i,p.getX(i)-(p.getY(i)/a+1)*a*bev);
+ geo.computeVertexNormals();mesh(geo,steel,ndl,start+len/2);
+ cap=lathe([[.3,.05],[.3,.4],[a+.14,.8],[a+.12,len+.65],[0,len+.75]],ins?P({color:0xe8731a,transparent:true,opacity:.6}):clear,ndl);
+ cap.visible=$('cap').getAttribute('aria-pressed')==='true';
+ ndl.visible=!none&&$('ndl').getAttribute('aria-pressed')==='true';
+ const nx=nl+.1;
+ anchors={barrel:[-L*.6,r,0],scale:[-Lc*.2,-r,0],flange:[-L,r+.2,.3],nozzle:[nl*.7,.2,0],piston:'piston',plunger:'rod',hub:ndl.visible?[nx,.32,0]:null,shaft:ndl.visible?[nx+start+len*.5,a,0]:null,bevel:ndl.visible?[nx+start+len,0,0]:null};
+ // route view
+ const route=$('route').value,R=!none&&ROUTE[route];let msg='';
+ if(R){const [ang,depth]=R,q=ang*Math.PI/180,tip=nx+start+len,d=Math.min(depth,len*Math.sin(q));cap.visible=false;
+  syr.rotation.z=-q;syr.position.set(-tip*Math.cos(q),-d+tip*Math.sin(q),0);
+  [[0,.1,0xd99a7c],[.1,.35,0xe0a58f],[.35,1.4,0xe8c15a],[1.4,3,0xa83a36]].forEach(([y0,y1,cl])=>mesh(new THREE.BoxGeometry(8,y1-y0,1.6),P({color:cl,roughness:.7,transparent:true,opacity:.62,depthWrite:false}),model,0,-(y0+y1)/2,-.3));
+  if(route==='Intravenous')mesh(new THREE.CylinderGeometry(.3,.3,8,32,1,true),P({color:0x4a5fb0,transparent:true,opacity:.7,side:THREE.DoubleSide}),model,0,-.75).rotation.z=Math.PI/2;
+  msg=(d<depth-.01?'This needle is too short to reach the target layer. ':'')+R[6]+' Layers from top: epidermis, dermis, fat, muscle. Depths vary between people.'}
+ $('spec').textContent=`${type}, ${cp} mL: small marks every ${ins?Math.round(step*100)+' unit(s)':step+' mL'}. ${TYPES[type][1]}`+(none?'':` ${nt} needle: ${NTYPE[nt]}`)+(msg?' '+msg:'');
+ fill.max=cp;fill.step=step;if(+fill.value>cp)fill.value=cp;apply();view()}
+function apply(){const v=+fill.value,face=-v/cp*Lc;plunger.position.x=face;liq.visible=v>0;liq.scale.x=Math.max(.001,-face);liq.position.x=face/2;
+ $('ml').textContent=$('type').value[0]==='I'?Math.round(v*100)+' units':+v.toFixed(2)+' mL'}
+function view(){model.updateMatrixWorld(true);const b=new THREE.Box3();model.traverseVisible(o=>{if(o.geometry){o.geometry.computeBoundingBox();b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),t=Math.tan(THREE.MathUtils.degToRad(15)),d=Math.max(s.x/2/(t*camera.aspect),s.y/2/t)*1.08+s.z/2;
+ controls.target.copy(c);camera.position.copy(c).add(new THREE.Vector3(.1,.2,1).normalize().multiplyScalar(d));controls.maxDistance=d*2.5;controls.minDistance=2;controls.update()}
+$('type').onchange=()=>{opt('size',TYPES[$('type').value][0]);$('size').value=TYPES[$('type').value][0].includes(5)?5:TYPES[$('type').value][0].at(-1);$('route').value='None';fill.value=+$('size').value/2;build()};
+$('size').onchange=build;$('ntype').onchange=()=>{$('route').value='None';build()};
+$('route').onchange=()=>{const R=ROUTE[$('route').value];if(R){$('type').value=R[2];opt('size',TYPES[R[2]][0]);$('size').value=R[3];$('gauge').value=R[4];$('len').value=R[5];$('ntype').value='Hypodermic';$('ndl').setAttribute('aria-pressed',true);fill.value=R[3]===1?.1:R[3]/2}build()};
+fill.oninput=apply;
+for(const k of ['ndl','cap','lab','spin'])$(k).onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);if(k==='lab')labels=v;else if(k==='spin')controls.autoRotate=v;else build()};
+$('reset').onclick=view;
+$('zoom').onclick=()=>{$('route').value='None';build();const r=SIZE[cp][0],p=syr.localToWorld(new THREE.Vector3(plunger.position.x,0,0));controls.minDistance=1;controls.target.copy(p);camera.position.set(p.x,p.y,r+Math.max(2.2,r*5.5));controls.update()};
+const parts={barrel:['Barrel','Holds the medicine. Keep the inside sterile; touching the outside is fine.'],scale:['Graduations','Read at eye level against the edge of the rubber seal nearest the nozzle.'],flange:['Flange','Finger grips that steady the syringe.'],nozzle:['Tip (nozzle)','Where the needle or tube attaches. Keep it sterile.'],piston:['Rubber seal','Seals the barrel and marks the dose.'],plunger:['Plunger','Pull to draw up, push to inject. Do not touch the shaft, which goes inside the barrel.'],hub:['Needle hub','Colour shows the gauge. It fits the syringe tip and must stay sterile where they join.'],shaft:['Needle shaft','Higher gauge means a thinner needle. Keep sterile.'],bevel:['Bevel','Slanted tip. Never recap a used needle; drop it straight into a sharps container.']};
+const pins={};Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.onclick=()=>{for(const j in pins)pins[j].setAttribute('aria-pressed',j===k);$('info').innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`};stage.append(b);pins[k]=b});
+opt('size',TYPES['Luer slip'][0]);$('size').value=5;$('gauge').value=23;$('len').value=25;fill.value=2;build();
+let lastW=0;new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(w!==lastW){lastW=w;view()}}).observe(stage);
+const v=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);
+ for(const k in pins){let a=anchors[k];const s=pins[k].style;if(!a||!labels||$('route').value!=='None'){s.display='none';continue}
+  if(a==='piston')v.set(plunger.position.x-.15,SIZE[cp][0],0);else if(a==='rod')v.set(plunger.position.x-SIZE[cp][1]-.7,0,0);else v.set(...a);
+  syr.localToWorld(v).project(camera);s.display='block';s.left=(v.x+1)/2*stage.clientWidth+'px';s.top=(1-v.y)/2*stage.clientHeight+'px'}});
+</script>
+<script type="module">// first option in each question is the correct one; order is shuffled on screen
+const Q={'syringe':[
+['How many units are in 1 mL of U-100 insulin?',['100','10','40']],
+['Which angle is used for an intramuscular injection?',['90°','15°','45°']],
+['A higher gauge number means the needle is',['thinner','thicker','longer']],
+['Which part of the plunger should you avoid touching?',['The shaft that enters the barrel','The thumb rest','None of them']],
+['After an injection, the used needle should be',['put straight into a sharps container without recapping','recapped with both hands','left on the tray']]]};
+const box=document.getElementById('quiz'),set=Q[box.dataset.id],out=box.querySelector('div');let i=0,score=0;
+function show(){
+ if(i===set.length){out.innerHTML=`<p>You scored ${score} of ${set.length}.</p><button class="c">Try again</button>`;out.querySelector('button').onclick=()=>{i=score=0;show()};return}
+ const [q,o]=set[i];out.innerHTML=`<p>${q}</p>`;
+ o.map((t,k)=>[Math.random(),t,k]).sort((a,b)=>a[0]-b[0]).forEach(([,t,k])=>{const b=document.createElement('button');b.className='c';b.textContent=t;
+  b.onclick=()=>{if(!k)score++;out.innerHTML=`<p>${k?'Not quite. Answer: '+o[0]:'Correct.'}</p><button class="c">Continue</button>`;out.querySelector('button').onclick=()=>{i++;show()}};out.append(b)})}
+show();
+</script>
+<script type="module">const $=s=>document.querySelector(s),dock=$('#dock'),id=$('#quiz').dataset.id;
+const about={'syringe':'A syringe and needle are used to draw up and inject medicines. Pick a syringe, needle or injection route under Parts.','iv-cannula':'A small plastic tube inserted into a vein for giving fluids, medicines or collecting blood. Available gauges: 14G to 26G.','sphygmomanometer':'An instrument for measuring blood pressure, using an inflatable cuff and a mercury column.'};
+const back=$('header .home');back.outerHTML='<button aria-label="Back">←</button>';$('header button').onclick=()=>parent.postMessage('home','*');
+const kids=[...dock.children];
+const tabs=document.createElement('div');tabs.id='tabs';tabs.innerHTML=['About','Parts','Quiz'].map(t=>`<button>${t}</button>`).join('');
+const intro=document.createElement('p');intro.textContent=about[id];intro.dataset.tab='About';
+const take=document.createElement('button');take.className='take';take.textContent='Show Parts';take.dataset.tab='About';
+kids.forEach(k=>k.dataset.tab=k.id==='quiz'?'Quiz':'Parts');dock.prepend(tabs,intro,take);
+function show(t){[...tabs.children].forEach(b=>b.setAttribute('aria-selected',b.textContent===t));dock.querySelectorAll(':scope>[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('#quiz').open=true}
+tabs.onclick=e=>e.target.tagName==='BUTTON'&&show(e.target.textContent);take.onclick=()=>show('Parts');
+document.querySelectorAll('.pin').forEach(p=>p.addEventListener('click',()=>show('Parts')));
+show('Parts');
+new MutationObserver(()=>{const m=$('#quiz').textContent.match(/You scored (\d of \d)/);if(m)parent.postMessage({id,score:m[1]},'*')}).observe($('#quiz'),{childList:true,subtree:true});
+</script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IV infusion set in 3D | JatinX Lab</title>
+<meta name="claude:search" content="An interactive 3D IV infusion set study model with set types, a working drip, roller clamp, rate readout and a quiz.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-screen 3D stage, header top-left, info card and controls docked at bottom */
+:root{--bg:#14202a;--panel:rgba(24,38,49,.86);--fg:#eef4f6;--mute:#9fb2bd;--line:rgba(255,255,255,.14);--gc:#2e9e5b;color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;margin:0;overflow:hidden}
+#app{position:relative;height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+canvas{display:block}
+header{position:absolute;top:12px;left:0;padding-left:max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+h1{font:600 22px "Space Grotesk",system-ui,sans-serif;margin:0}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+.pin{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;border:1.5px solid #fff;background:rgba(10,20,28,.7);color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;padding:0}
+.pin[aria-pressed=true]{background:#fff;color:#14202a}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding-block:10px 12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:9px}
+#info{min-height:56px;font-size:13.5px;line-height:1.45}
+#info b{font:600 15px "Space Grotesk",sans-serif;display:block}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button.c{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:500 13px Inter,sans-serif;cursor:pointer}
+button.c[aria-pressed=true]{border-color:#fff;background:rgba(255,255,255,.13)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+button:focus-visible,input:focus-visible{outline:2px solid #7fd1ff;outline-offset:2px}
+label{font-size:13px;color:var(--mute);display:flex;gap:10px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--gc)}
+#spec{font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Instrument+Sans:wght@400;500;600&family=Newsreader:wght@500&display=swap">
+<style>/* shared skin for the 3D viewer pages */
+:root{--bg:#0c1220;--panel:#111a2c;--fg:#eef6f4;--mute:#97b6b6;--line:rgba(190,230,225,.18)}
+body,.pin,button.c{font-family:"Instrument Sans",system-ui,sans-serif}
+h1,#info b{font-family:Newsreader,Georgia,serif!important;font-weight:500!important}
+h1{font-size:30px!important}#info b{font-size:19px!important}
+header .home{display:inline-block;margin-bottom:8px;color:var(--fg);font-size:13px;pointer-events:auto}
+#dock{border-top:3px solid var(--gc)}
+button.c{border-radius:4px}button.c[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#quiz{border-top:1px solid var(--line);padding-top:8px;font-size:13.5px;max-height:30vh;overflow:auto}
+#quiz summary{cursor:pointer;font-weight:600}
+#quiz p{margin:10px 0 6px}#quiz button{margin:0 6px 6px 0}
+small.note{color:var(--mute)}
+:root{--fg:#f5f1e8;--mute:#a9b2c7;--line:#2a3654;--gc:#d9b872}
+body,button,.pin{font-family:Sora,system-ui,sans-serif!important}
+header{display:flex;gap:10px;align-items:center}header p{display:none}header h1{font-size:17px}header button{pointer-events:auto;background:none;border:0;color:#f5f1e8;font-size:24px;cursor:pointer}
+.pin{background:#0c1220cc;border:1.5px solid #e6cf9b}.pin[aria-pressed=true]{background:#d9b872;color:#1a1408}
+#tools{position:absolute;left:12px;top:64px;display:grid;gap:8px}#tools button{width:36px;height:36px;border-radius:50%;background:#111a2c;border:1px solid #2a3654;color:#f5f1e8;cursor:pointer}
+#dock{background:#111a2c;border:0;max-height:48%;overflow:auto}#quiz{max-height:none;border:0}#quiz summary{display:none}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr)}#tabs button{background:none;border:0;border-bottom:2px solid transparent;color:#a9b2c7;padding:8px;cursor:pointer}#tabs [aria-selected=true]{color:#d9b872;border-color:#d9b872}
+.take{background:#d9b872;color:#1a1408;border:0;border-radius:10px;padding:11px;font-weight:600;cursor:pointer}[data-tab][hidden]{display:none!important}
+@media(min-width:900px){#app{flex-direction:row!important}#dock{width:340px;max-height:none;border-left:1px solid #2a3654}}
+h1,#info b{font-family:Sora,system-ui,sans-serif!important;font-weight:600!important}h1{font-size:18px!important}#info b{font-size:16px!important}
+</style>
+<style>#tabs button{min-height:48px;font-size:15px}button.c{min-height:44px}</style><style>#dock>*{flex-shrink:0}</style><style>select{font:inherit;min-height:40px;background:#111a2c;color:#f5f1e8;border:1px solid #2a3654;border-radius:4px}#spec{line-height:1.45}label:has(#gauge),label:has(#len){display:none}</style></head>
+<body>
+<div id="app">
+ <div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>IV Infusion Set</h1><p>Drag to rotate, pinch or scroll to zoom</p></header></div>
+ <div id="dock">
+<div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div>
+<div class="row"><label>Set <select id="type"></select></label></div>
+<label>Roller clamp <input id="rate" type="range" min="0" max="100" value="30"></label>
+<div id="out" aria-live="polite"></div><div id="note"></div>
+<div class="row"><button class="c" id="zc">Drip chamber</button><button class="c" id="zr">Roller clamp</button><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+<details id="quiz" data-id="infusion"><summary>Quick quiz, 5 questions</summary><div></div></details>
+</div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const stage=document.getElementById('stage'),info=document.getElementById('info');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){info.textContent='This device could not start 3D graphics. Try another browser.';throw e}
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
+const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#263656');gr.addColorStop(1,'#0c1220');g.fillStyle=gr;g.fillRect(0,0,512,512);
+scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const camera=new THREE.PerspectiveCamera(30,1,.1,200);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);window.zoomOut=()=>{camera.position.sub(controls.target).multiplyScalar(1.2).add(controls.target);controls.update()};
+
+// fine moulded-plastic grain
+const n=document.createElement('canvas');n.width=n.height=256;const nx=n.getContext('2d'),im=nx.createImageData(256,256);
+for(let i=0;i<im.data.length;i+=4){const v=200+Math.random()*55;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}nx.putImageData(im,0,0);
+const grain=new THREE.CanvasTexture(n);grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(3,3);
+const P=o=>new THREE.MeshPhysicalMaterial(o);
+const colored=P({color:0x2e9e5b,roughness:.42,roughnessMap:grain,clearcoat:.35,clearcoatRoughness:.3,bumpMap:grain,bumpScale:.15});
+const hubMat=P({color:0x2e9e5b,roughness:.16,transmission:.45,thickness:.5,ior:1.49,clearcoat:.5});
+const white=P({color:0xe9ecec,roughness:.45,roughnessMap:grain,clearcoat:.2});
+const clear=P({color:0xffffff,roughness:.06,transmission:.97,thickness:.25,ior:1.49,clearcoat:1,side:THREE.DoubleSide});
+const ptfe=P({color:0xf4f8fa,roughness:.14,transmission:.82,thickness:.1,ior:1.36,clearcoat:.8});
+const steel=P({color:0xd5dade,metalness:1,roughness:.18,side:THREE.DoubleSide});
+const blood=P({color:0x7c0710,roughness:.2,clearcoat:1});
+
+const V=(r,x)=>new THREE.Vector2(r,x);
+function lathe(pts,mat,parent,x=0){const geo=new THREE.LatheGeometry(pts.map(p=>V(p[0],p[1])),96);geo.rotateZ(-Math.PI/2);
+ const m=new THREE.Mesh(geo,mat);m.position.x=x;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+// solid-looking band with rounded edges, running along x from a to b
+function band(a,b,r,mat,parent,e=.035){return lathe([[0,a],[r-e,a],[r-e*.3,a+e*.3],[r,a+e],[r,b-e],[r-e*.3,b-e*.3],[r-e,b],[0,b]],mat,parent)}
+function mesh(geo,mat,parent,x=0,y=0,z=0){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+
+const $=i=>document.getElementById(i);
+const G=o=>P({transparent:true,depthWrite:false,roughness:.08,clearcoat:1,side:THREE.DoubleSide,...o});
+const glass=G({color:0xffffff,opacity:.2}),tubeM=G({color:0xdff4ff,opacity:.35}),iWhite=P({color:0xf1f3f4,roughness:.35}),iBlue=P({color:0x2468c9,roughness:.35}),iGreen=P({color:0x2e9e5b,roughness:.4});
+const TYPES={'Macrodrip':[20,'Standard adult set for most fluids.',0xbfe6ff],'Microdrip':[60,'Fine drip nozzle giving small drops. Used for children and for slow, careful infusions.',0xbfe6ff],
+'Burette':[60,'A graduated chamber holds a limited volume, which helps prevent accidental overload, especially in children.',0xbfe6ff],
+'Blood transfusion':[15,'Has a large mesh filter (about 170 to 200 microns) to trap clots. Flush and pair only with fluids your protocol allows, usually normal saline.',0xa3141c]};
+for(const k in TYPES)$('type').add(new Option(k));
+let model,anchors,drops=[],flowDots=[],wheel,path,labels=true,last=0,phase=0,lastW=0;
+const cyl=(rt,rb,h,m,y,x=0,z=0,open=false,p=model)=>mesh(new THREE.CylinderGeometry(rt,rb,h,40,1,open),m,p,x,y,z);
+const curve=a=>new THREE.CatmullRomCurve3(a.map(q=>new THREE.Vector3(...q)));
+const pipe=(a,r,m)=>mesh(new THREE.TubeGeometry(curve(a),160,r,16),m,model);
+function build(){
+ scene.traverse(o=>{if(o.material&&o.material.isShadowMaterial)o.visible=false});
+ if(model){model.traverse(o=>o.geometry&&o.geometry.dispose());scene.remove(model)}model=new THREE.Group();scene.add(model);
+ const type=$('type').value,[df,note,col]=TYPES[type],bur=type==='Burette',bld=type==='Blood transfusion',fluid=G({color:col,opacity:bld?.85:.5});
+ // bag
+ const bag=mesh(new THREE.SphereGeometry(1,48,32),glass,model,0,7.6);bag.scale.set(1.3,1.8,.5);
+ const f=mesh(new THREE.SphereGeometry(1,48,32),fluid,model,0,7.3);f.scale.set(1.18,1.4,.42);
+ mesh(new THREE.TorusGeometry(.25,.07,12,32),iWhite,model,0,9.6);cyl(.18,.18,.6,iWhite,5.6);
+ // spike and air vent
+ cyl(.1,.02,.55,iWhite,5.3);cyl(.3,.3,.18,iWhite,4.95);cyl(.12,.12,.5,iGreen,5,.35).rotation.z=-Math.PI/2.5;
+ let top=4.85;
+ if(bur){cyl(.75,.75,2.4,glass,3.5,0,0,true);cyl(.71,.71,1.1,fluid,2.85);cyl(.8,.8,.15,iWhite,4.75);cyl(.8,.8,.15,iWhite,2.25);
+  for(let i=0;i<=10;i++){const t=mesh(new THREE.TorusGeometry(.755,i%5?.008:.018,6,24,i%5?.5:.9),iBlue,model,0,2.4+i*.2);t.rotation.x=Math.PI/2;t.rotation.z=Math.PI/2-(i%5?.25:.45)}
+  pipe([[0,2.2,0],[0,1.9,0]],.09,tubeM);top=1.9}
+ // drip chamber
+ const h=1.5,mid=top-h/2;cyl(.42,.42,h,glass,mid,0,0,true);cyl(.46,.46,.14,iWhite,top);cyl(.46,.2,.3,iWhite,top-h-.1);
+ cyl(df===60?.025:.07,df===60?.012:.06,.3,df===60?steel:iWhite,top-.2);cyl(.39,.39,.55,fluid,top-h+.33);
+ if(bld){cyl(.26,.2,.8,new THREE.MeshBasicMaterial({color:0xf4d9d9,wireframe:true}),top-h+.45,0,0,true)}
+ drops=[0,1].map(()=>{const d=mesh(new THREE.SphereGeometry(df===60?.05:.09,16,12),P({color:col,roughness:.05,clearcoat:1}),model,0,top-.4);d.scale.y=1.3;return d});
+ drops.from=top-.4;drops.to=top-h+.62;
+ // tubing
+ const s=top-h-.2;const pts=[[0,s,0],[0,s-1.2,0],[0,s-2.4,0],[.2,s-3.3,0],[1,s-3.9,0],[2,s-3.5,0],[2.4,s-2.4,0],[2.5,s-1,0],[3,s-.2,0]];
+ path=curve(pts);pipe(pts,.11,tubeM);pipe(pts,.075,fluid);
+ flowDots=Array.from({length:30},()=>mesh(new THREE.SphereGeometry(.045,8,6),iWhite,model));
+ // roller clamp
+ const cy=s-1.4;mesh(new THREE.BoxGeometry(.5,1.2,.08),iBlue,model,0,cy,-.22);for(const x of [-.25,.25])mesh(new THREE.BoxGeometry(.08,1.2,.5),iBlue,model,x,cy);
+ wheel=new THREE.Group();wheel.position.set(0,cy,.25);model.add(wheel);const w=mesh(new THREE.CylinderGeometry(.24,.24,.36,24),iWhite,wheel);w.rotation.z=Math.PI/2;
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;mesh(new THREE.BoxGeometry(.38,.05,.05),steel,wheel,0,Math.sin(a)*.24,Math.cos(a)*.24)}
+ // Y port, connector and cap
+ const at=(o,u)=>{o.position.copy(path.getPointAt(u));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),path.getTangentAt(u));return o};
+ const y=at(cyl(.18,.18,.6,iWhite,0),.76),port=at(cyl(.12,.12,.55,iWhite,0),.76);port.translateX(-.25);port.rotateZ(.7);
+ const cap=cyl(.17,.17,.16,iGreen,0);cap.position.copy(port.position);cap.translateY(0);cap.quaternion.copy(port.quaternion);cap.translateY(.32);
+ at(cyl(.17,.17,.5,iWhite,0),.97);at(cyl(.13,.19,.45,iBlue,0),1);
+ const v=u=>path.getPointAt(u).toArray();
+ anchors={bag:[1.2,8,0],spike:[0,5.25,.2],vent:[.6,5.1,0],burette:bur?[.75,3.5,0]:null,chamber:[-.45,mid,0],filter:bld?[0,top-h+.6,.45]:null,clamp:[0,cy,.55],tubing:v(.45),port:cap.position.toArray(),end:v(1)};
+ $('note').textContent=`${type}: ${df} drops = 1 mL on this model. ${note} Always read the drop factor on the packet.`;calc();view('all')}
+function calc(){const df=TYPES[$('type').value][0],d=+$('rate').value,ml=d*60/df;
+ $('out').textContent=d?`${d} drops/min = ${Math.round(ml)} mL/hour. 500 mL takes about ${Math.floor(500/ml)} h ${Math.round(500/ml%1*60)%60} min.`:'Clamp closed: no flow.'}
+function view(k){const t=Math.tan(THREE.MathUtils.degToRad(15));let c=new THREE.Vector3(.7,3,0),h=14.5;
+ if(k!=='all'){const a=anchors[k];c.set(k==='chamber'?0:a[0],a[1],0);h=k==='chamber'?2.6:2.2}else{const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3());b.getCenter(c);h=Math.max(s.y,s.x/camera.aspect)*1.2}
+ const d=h/2/t;controls.minDistance=2;controls.maxDistance=90;controls.target.copy(c);camera.far=200;camera.position.set(c.x,c.y,d);camera.updateProjectionMatrix();controls.update()}
+const parts={bag:['Fluid bag','Check the label, expiry, clarity and leaks before hanging.'],spike:['Spike','Pierces the bag port. It must stay sterile.'],vent:['Air vent','Lets air into rigid bottles. Keep closed for collapsible bags unless the maker says otherwise.'],burette:['Burette chamber','Fill only the prescribed volume, then close the clamp above it.'],chamber:['Drip chamber','Squeeze to fill about one third to half before priming, so drops can be counted.'],filter:['Blood filter','Mesh that traps clots and debris.'],clamp:['Roller clamp','Roll to open or narrow the tube and set the rate.'],tubing:['Tubing','Prime fully and remove air bubbles before connecting.'],port:['Injection port','Clean and let dry before access.'],end:['Patient connector','Luer connector that joins the cannula. Keep sterile.']};
+const pins={};Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.onclick=()=>{$('info').innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`};stage.append(b);pins[k]=b});
+$('type').onchange=build;$('rate').oninput=calc;
+$('zc').onclick=()=>view('chamber');$('zr').onclick=()=>view('clamp');$('reset').onclick=()=>view('all');
+for(const k of ['lab','spin'])$(k).onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);k==='lab'?labels=v:controls.autoRotate=v};
+build();
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(w!==lastW){lastW=w;view('all')}}).observe(stage);
+const q=new THREE.Vector3();
+renderer.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;const d=+$('rate').value;phase+=dt*d/60;
+ drops.forEach((o,i)=>{const u=(phase+i/2)%1;o.visible=d>0&&u<.5;o.position.y=drops.from-(drops.from-drops.to)*(u*2)**2});
+ flowDots.forEach((o,i)=>{o.visible=d>0;o.position.copy(path.getPointAt((i/30+phase*.02)%1))});wheel.rotation.x=d*.08;
+ controls.update();renderer.render(scene,camera);
+ for(const k in pins){const a=anchors[k],s=pins[k].style;if(!a||!labels){s.display='none';continue}q.set(...a).project(camera);const off=Math.abs(q.x)>.97||Math.abs(q.y)>.97;s.display=off?'none':'block';s.left=(q.x+1)/2*stage.clientWidth+'px';s.top=(1-q.y)/2*stage.clientHeight+'px'}});
+</script>
+<script type="module">// first option in each question is the correct one; order is shuffled on screen
+const Q={'infusion':[
+['A microdrip set usually delivers',['60 drops per mL','20 drops per mL','10 drops per mL']],
+['100 mL/hour with a 20 drops/mL set is about',['33 drops/min','100 drops/min','20 drops/min']],
+['Before priming, the drip chamber should be',['about one third to half full','completely full','empty']],
+['Which set has a mesh filter for clots?',['Blood transfusion set','Microdrip set','Burette set']],
+['The part that controls flow rate is the',['roller clamp','spike','injection port']]]};
+const box=document.getElementById('quiz'),set=Q[box.dataset.id],out=box.querySelector('div');let i=0,score=0;
+function show(){
+ if(i===set.length){out.innerHTML=`<p>You scored ${score} of ${set.length}.</p><button class="c">Try again</button>`;out.querySelector('button').onclick=()=>{i=score=0;show()};return}
+ const [q,o]=set[i];out.innerHTML=`<p>${q}</p>`;
+ o.map((t,k)=>[Math.random(),t,k]).sort((a,b)=>a[0]-b[0]).forEach(([,t,k])=>{const b=document.createElement('button');b.className='c';b.textContent=t;
+  b.onclick=()=>{if(!k)score++;out.innerHTML=`<p>${k?'Not quite. Answer: '+o[0]:'Correct.'}</p><button class="c">Continue</button>`;out.querySelector('button').onclick=()=>{i++;show()}};out.append(b)})}
+show();
+</script>
+<script type="module">const $=s=>document.querySelector(s),dock=$('#dock'),id=$('#quiz').dataset.id;
+const about={'infusion':'An IV infusion set carries fluid from a bag to the patient. Pick a set type and adjust the roller clamp under Parts.','syringe':'A syringe and needle are used to draw up and inject medicines. Pick a syringe, needle or injection route under Parts.','iv-cannula':'A small plastic tube inserted into a vein for giving fluids, medicines or collecting blood. Available gauges: 14G to 26G.','sphygmomanometer':'An instrument for measuring blood pressure, using an inflatable cuff and a mercury column.'};
+const back=$('header .home');back.outerHTML='<button aria-label="Back">←</button>';$('header button').onclick=()=>parent.postMessage('home','*');
+const kids=[...dock.children];
+const tabs=document.createElement('div');tabs.id='tabs';tabs.innerHTML=['About','Parts','Quiz'].map(t=>`<button>${t}</button>`).join('');
+const intro=document.createElement('p');intro.textContent=about[id];intro.dataset.tab='About';
+const take=document.createElement('button');take.className='take';take.textContent='Show Parts';take.dataset.tab='About';
+kids.forEach(k=>k.dataset.tab=k.id==='quiz'?'Quiz':'Parts');dock.prepend(tabs,intro,take);
+function show(t){[...tabs.children].forEach(b=>b.setAttribute('aria-selected',b.textContent===t));dock.querySelectorAll(':scope>[data-tab]').forEach(e=>e.hidden=e.dataset.tab!==t);$('#quiz').open=true}
+tabs.onclick=e=>e.target.tagName==='BUTTON'&&show(e.target.textContent);take.onclick=()=>show('Parts');
+document.querySelectorAll('.pin').forEach(p=>p.addEventListener('click',()=>show('Parts')));
+show('Parts');
+new MutationObserver(()=>{const m=$('#quiz').textContent.match(/You scored (\d of \d)/);if(m)parent.postMessage({id,score:m[1]},'*')}).observe($('#quiz'),{childList:true,subtree:true});
+</script>
+</body>
+</html>
