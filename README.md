@@ -1,7 +1,7 @@
 # JatinX Lab
 3D library of instruments and anatomy for medical and nursing students.
 
-`index.html` is the whole app in one file (internet needed for Three.js and fonts). The other `*.html` files are standalone model pages.
+`index.html` is the app. Three.js is in `vendor/` and `sw.js` saves the app for offline use after one full load (change `CACHE` in `sw.js` when a vendor file changes). The other `*.html` files are standalone model pages.
 
 Before building or changing a model, read [MODEL_GUIDE.md](MODEL_GUIDE.md).
 

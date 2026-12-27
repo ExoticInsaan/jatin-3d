@@ -8,7 +8,7 @@ body{display:flex;flex-direction:column}#stage{position:relative;flex:1;min-heig
 <div><button id="cut" aria-pressed="false">Cut open</button><button id="vbtn" aria-pressed="false">Valves</button><button id="beat" aria-pressed="true">Beating</button><button id="snd" aria-pressed="false">Sound</button><button id="lab" aria-pressed="true">Labels</button><button id="reset">Reset view</button></div>
 <label>Heart rate <input id="bpm" type="range" min="40" max="160" value="72"><output id="out">72 bpm</output></label><div id="phase"></div>
 <details><summary>Quick quiz, 5 questions</summary><div id="qz"></div></details></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';

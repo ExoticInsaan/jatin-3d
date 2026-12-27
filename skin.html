@@ -7,7 +7,7 @@ body{display:flex;flex-direction:column}#stage{position:relative;flex:1;min-heig
 <div id="dock"><div id="info" aria-live="polite">Tap a numbered dot. Simplified model, not to scale.</div>
 <div><button id="alt" aria-pressed="false">Injections</button><button id="anim" aria-pressed="true">Blood flow</button><button id="lab" aria-pressed="true">Labels</button><button id="reset">Reset view</button></div>
 <details><summary>Quick quiz, 5 questions</summary><div id="qz"></div></details></div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
