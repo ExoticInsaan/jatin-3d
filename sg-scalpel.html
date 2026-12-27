@@ -55,8 +55,8 @@ header{display:flex;gap:10px;align-items:center}header p{display:none}header h1{
 h1,#info b{font-family:Sora,system-ui,sans-serif!important;font-weight:600!important}h1{font-size:18px!important}#info b{font-size:16px!important}
 </style>
 <style>#tabs button{min-height:48px;font-size:15px}button.c{min-height:44px}</style><style>#dock>*{flex-shrink:0}</style><style>select{font:inherit;min-height:40px;background:#111a2c;color:#f5f1e8;border:1px solid #2a3654;border-radius:4px}#spec{line-height:1.45}</style></head><body><div id="app"><div id="stage"><header><a class="home" href="index.html">Back to JatinX Lab</a><h1>Scalpel</h1><p>Drag to rotate</p></header></div>
-<div id="dock"><div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div><div class="row" id="sizes" role="group" aria-label="Oxygen percentage"></div><div id="spec" aria-live="polite"></div>
-<div class="row"><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button></div>
+<div id="dock"><div id="info" aria-live="polite">Tap a numbered dot to learn about that part.</div><div class="row" id="sizes" role="group" aria-label="Instrument type"></div><div id="spec" aria-live="polite"></div>
+<div class="row"><button class="c" id="lab" aria-pressed="true">Labels</button><button class="c" id="spin" aria-pressed="false">Auto rotate</button><button class="c" id="reset">Reset view</button><button class="c" id="apart" aria-pressed="false" hidden>Separate parts</button></div>
 <details id="quiz" data-id="sg-scalpel"><summary>Quick quiz</summary><div></div></details></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -73,11 +73,13 @@ const scene=new THREE.Scene();
 const bg=document.createElement('canvas');bg.width=bg.height=512;const g=bg.getContext('2d');
 const gr=g.createRadialGradient(256,220,20,256,256,380);gr.addColorStop(0,'#263656');gr.addColorStop(1,'#0c1220');g.fillStyle=gr;g.fillRect(0,0,512,512);
 scene.background=new THREE.CanvasTexture(bg);scene.background.colorSpace=THREE.SRGBColorSpace;
-const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.03).texture;
+const pm=new THREE.PMREMGenerator(renderer);const studio=new THREE.Scene();studio.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x303a50,side:THREE.BackSide})));
+for(const [w,h,x,y,z,i,col] of [[14,5,0,11,4,4,0xffffff],[3,12,-11,2,5,2.6,0xcfe0ff],[3,12,11,3,2,1.8,0xfff0d8],[12,2,0,-4,11,.9,0xffffff],[8,6,2,4,-12,1.4,0x9fbcff]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(i),side:THREE.DoubleSide}));p.position.set(x,y,z);p.lookAt(0,0,0);studio.add(p)}
+scene.environment=pm.fromScene(studio,0.02).texture;
 const camera=new THREE.PerspectiveCamera(30,1,.1,200);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=3;controls.maxDistance=60;controls.autoRotateSpeed=2;
-const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
-Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;scene.add(key);
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(3,8,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9});key.shadow.radius=6;key.shadow.bias=-.0004;key.shadow.normalBias=.02;scene.add(key);
 const rim=new THREE.DirectionalLight(0xbfdcff,1.1);rim.position.set(-6,3,-6);scene.add(rim);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.ShadowMaterial({opacity:.28}));floor.rotation.x=-Math.PI/2;floor.position.y=-1.05;floor.receiveShadow=true;scene.add(floor);window.zoomOut=()=>{camera.position.sub(controls.target).multiplyScalar(1.2).add(controls.target);controls.update()};
 
@@ -104,32 +106,40 @@ function screen(w,h,x,y,z){const c=document.createElement('canvas');c.width=512;
  mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tx,toneMapped:false}),x,y,z).castShadow=false;
  return(big,small)=>{const g=c.getContext('2d');g.fillStyle='#b9cdb4';g.fillRect(0,0,c.width,c.height);g.fillStyle='#14241a';g.textAlign='center';g.textBaseline='middle';g.font=`600 ${c.height*.55}px monospace`;g.fillText(big,256,c.height*.43);g.font=`500 ${c.height*.17}px sans-serif`;g.fillText(small,256,c.height*.84);tx.needsUpdate=true}}
 const KIND='scalpel';floor.visible=false;
-const Z=Math.PI/2,V=(x,y,z=0)=>new THREE.Vector3(x,y,z),metal=P({color:0xd8dde2,metalness:1,roughness:.22,clearcoat:.4}),dark=M(0x3a424c);
+const Z=Math.PI/2,V=(x,y,z=0)=>new THREE.Vector3(x,y,z),brush=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#ccc';x.fillRect(0,0,256,256);for(let i=0;i<1400;i++){const v=150+Math.random()*105|0;x.fillStyle=`rgb(${v},${v},${v})`;x.fillRect(Math.random()*256,Math.random()*256,20+Math.random()*90,1)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t})(),
+metal=P({color:0xd4d9de,metalness:1,roughness:.34,roughnessMap:brush}),polish=P({color:0xe8ecf0,metalness:1,roughness:.1}),dark=M(0x3a424c);
 let anchors={},parts={},update=()=>{};
-const tube=(pts,r,p=model)=>mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(a=>V(...a))),80,r,16),metal,0,0,0,p);
+const tube=(pts,r,p=model,r2=r)=>{const c=new THREE.CatmullRomCurve3(pts.map(a=>V(...a))),g=new THREE.TubeGeometry(c,96,1,20),a=g.attributes.position,o=new THREE.Vector3(),v=new THREE.Vector3();
+ for(let i=0;i<=96;i++){c.getPointAt(i/96,o);for(let j=0;j<=20;j++){const n=i*21+j;v.fromBufferAttribute(a,n).sub(o).multiplyScalar(r+(r2-r)*i/96).add(o);a.setXYZ(n,v.x,v.y,v.z)}}return mesh(g,metal,0,0,0,p)};
 const plate=(pts,t,m=metal,p=model)=>{const s=new THREE.Shape();s.moveTo(...pts[0]);for(const q of pts.slice(1))q.length>2?s.quadraticCurveTo(...q):s.lineTo(...q);
- const g=new THREE.ExtrudeGeometry(s,{depth:t,bevelThickness:.04,bevelSize:.03,bevelSegments:3,curveSegments:24});g.translate(0,0,-t/2);return mesh(g,m,0,0,0,p)};
-const wipe=()=>{model.children.slice().forEach(o=>{o.traverse(x=>x.geometry&&x.geometry.dispose());model.remove(o)})};
+ const b=Math.min(.045,t*.35),g=new THREE.ExtrudeGeometry(s,{depth:t-b,bevelThickness:b,bevelSize:b*.8,bevelSegments:5,curveSegments:48});g.translate(0,0,-(t-b)/2);return mesh(g,m,0,0,0,p)};
+let movers=[],apart=0,apartTo=0,dirty=true;
+const group=(x,y,z)=>{const g=new THREE.Group();g.userData.off=V(x,y,z);model.add(g);movers.push(g);return g};
+const wipe=()=>{movers=[];apart=apartTo=0;dirty=true;$('apart').setAttribute('aria-pressed',false);$('apart').hidden=KIND!=='scissors'&&KIND!=='scalpel';model.children.slice().forEach(o=>{o.traverse(x=>x.geometry&&x.geometry.dispose());model.remove(o)})};
 const pick=(A,build)=>{const go=i=>{[...$('sizes').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));wipe();$('spec').textContent=build(A[i]);view('all')};
  if(A.length>1)A.forEach((a,i)=>{const b=document.createElement('button');b.className='c';b.textContent=a[0];b.onclick=()=>go(i);$('sizes').append(b)});update=()=>go(0)};
 // two crossing arms with finger rings; jaw length L, curve c, width w
-function ringed(L,c,w,o={}){for(const s of [1,-1]){const z=s*.09;
-  mesh(new THREE.TorusGeometry(.65,.14,16,48),metal,-4.4,s*1.2,z);
-  tube([[-3.85,s*.85,z],[-2.4,s*.4,z],[-1,s*.12,z],[0,0,z],[.5,-s*.12,z]],.15);
-  plate([[0,-s*.22],[.5,-s*.34],[L*.6,-s*(w+.05)+c*.3,L,c-s*.03],[L,c],[L*.5,c*.25,0,s*.06]],.13).position.z=z;
-  if(o.ratchet)box(.22,.62,.09,.03,metal,-3.5+s*.06,s*.42,-z);
-  if(o.teeth)for(let i=1;i<14;i++)mesh(new THREE.BoxGeometry(.04,.12,.1),dark,.5+i*(L-.6)/14,-s*.04+c*(i/14)**2,z);
-  if(o.tooth)mesh(new THREE.ConeGeometry(.08,.25,12),metal,L-.05,c-s*.08,z).rotation.z=s>0?Math.PI:0}
- cyl(.17,.17,.42,dark,0,0,0).rotation.x=Z;
- anchors={rings:[-4.4,1.85,.2],shank:[-2.2,.35,.25],joint:[0,0,.35],jaw:[L*.55,c*.3,.25],tip:[L,c,.2]};if(o.ratchet)anchors.ratchet=[-3.4,0,.3]}
+function ringed(L,c,w,o={}){const sc=KIND==='scissors',half={};
+ for(const s of [1,-1]){const z=s*.09,p=half[s]=sc?group(0,s,s*.3):model;
+  const ring=mesh(new THREE.TorusGeometry(.62,.13,24,72),metal,-4.4,s*1.2,z,p);ring.scale.set(1.12,.94,1);
+  tube([[-3.8,s*.9,z],[-2.4,s*.4,z],[-1,s*.12,z],[0,0,z],[.5,-s*.12,z]],.12,p,.19);
+  plate([[0,-s*.22],[.5,-s*.34],[L*.6,-s*(w+.05)+c*.3,L,c-s*.03],[L,c],[L*.5,c*.25,0,s*.06]],.13,metal,p).position.z=z;
+  if(o.ratchet)box(.22,.62,.09,.03,metal,-3.5+s*.06,s*.42,-z,p);
+  if(o.teeth)for(let i=1;i<20;i++)box(.028,.11,.1,.01,dark,.5+i*(L-.6)/20,-s*.04+c*(i/20)**2,z,p);
+  if(o.tooth)mesh(new THREE.ConeGeometry(.08,.25,16),metal,L-.05,c-s*.08,z,p).rotation.z=s>0?Math.PI:0}
+ const j=sc?group(0,0,1.4):model;
+ if(sc)for(const s of [1,-1]){cyl(.19,.19,.09,polish,0,0,s*.21,j).rotation.x=Z;box(.27,.045,.03,.008,dark,0,0,s*.265,j).rotation.z=.6}
+ else{box(.62,.5,.4,.08,metal,0,0,0,j);cyl(.09,.09,.46,polish,0,0,0,j).rotation.x=Z}
+ const A=half[1],B=half[-1];
+ anchors={rings:[-4.4,1.85,.2,A],shank:[-2.2,.35,.25,A],joint:[0,0,.35,j],jaw:[L*.55,c*.3,.25,B],tip:[L,c,.2,B]};if(o.ratchet)anchors.ratchet=[-3.4,0,.3]}
 if(KIND==='scalpel'){const B={'10':[3,'Curved belly. Skin incisions.'],'11':[3,'Pointed tip. Stab incision, such as draining an abscess.'],'15':[3,'Small curved edge. Fine, short incisions.'],'22':[4,'Large curved blade. Long incisions.']};
  parts={handle:['Handle','No. 3 takes blades 10 to 15; No. 4 takes blades 18 to 24.'],grip:['Grip ridges','Stop the fingers slipping.'],fit:['Blade fitting','Load and remove the blade with a needle holder or artery forceps, never fingers.'],edge:['Cutting edge','Pass in a kidney tray and discard into a sharps container.']};
  pick(Object.keys(B).map(k=>[`Blade ${k}`,k]),([,k])=>{const [h,use]=B[k],w=h===4?.45:.34;
   plate([[-4.6,-w],[.6,-w],[1,-.16],[2,-.16],[2,.16],[1,.16],[.6,w],[-4.6,w],[-4.95,0,-4.6,-w]],.18);
   for(let i=0;i<9;i++)box(.07,w*1.5,.24,.02,dark,-3.4+i*.2,0,0);
   const S={'10':[[.9,-.14],[3.2,-.3],[4.5,-.55,3.9,.35],[2.6,.3],[.9,.18]],'11':[[.9,-.14],[4.4,-.3],[1.8,.55],[.9,.2]],'15':[[.9,-.14],[2.6,-.16],[3.6,-.6,3.5,.05],[3,.2,2.4,.2],[.9,.18]],'22':[[.9,-.16],[3.4,-.4],[5.6,-1,4.8,.6],[3,.45],[.9,.22]]};
-  plate(S[k],.05).position.z=.14;
-  anchors={handle:[-4.2,0,.2],grip:[-2.6,w,.2],fit:[1.3,0,.25],edge:[k==='22'?4.4:3.1,-.35,.2]};return `No. ${h} handle with blade ${k}. ${use}`})}
+  const bl=group(1.2,1.1,.4);plate(S[k],.05,polish,bl).position.z=.14;
+  anchors={handle:[-4.2,0,.2],grip:[-2.6,w,.2],fit:[1.3,0,.25],edge:[k==='22'?4.4:3.1,-.35,.2,bl]};return `No. ${h} handle with blade ${k}. ${use}`})}
 if(KIND==='scissors'){const T=[['Mayo straight',2.6,0,.3,'Cutting sutures and dressings near the surface.'],['Mayo curved',2.6,.7,.3,'Cutting tough tissue such as fascia.'],['Metzenbaum',2,.45,.18,'Long shanks, short fine blades. Delicate tissue only.'],['Bandage',3,.9,.26,'Blunt button tip slides under dressings without injuring skin.']];
  parts={rings:['Finger rings','Thumb and ring finger go through; index finger steadies.'],shank:['Shanks','Give reach and leverage.'],joint:['Pivot screw','Clean and dry here well.'],jaw:['Blades','Never cut anything harder than intended.'],tip:['Tips','Pass closed, handles first.']};
  pick(T,([n,L,c,w,u])=>{ringed(L,c,w);if(n==='Bandage')mesh(new THREE.SphereGeometry(.17,20,14),metal,L,c,.09);return `${n}: ${u}`})}
@@ -147,18 +157,30 @@ if(KIND==='retractor'){parts={handle:['Handle','Usually held by the assistant.']
  pick([['Langenbeck']],()=>{plate([[-4.5,-.55],[-1.8,-.3],[3,-.2],[3,.2],[-1.8,.3],[-4.5,.55],[-4.9,0,-4.5,-.55]],.22);
   const g=box(.16,2,1.1,.06,metal,3.05,-1,0);box(.6,.16,1.1,.05,metal,3.3,-1.95,0);anchors={handle:[-3.9,.5,.2],shaft:[.5,.2,.2],blade:[3.05,-1,.65],lip:[3.55,-1.95,.6]};return 'Used to retract skin and muscle in small to medium wounds.'})}
 let labels=true,lastW=0;
-function view(k){const t=Math.tan(THREE.MathUtils.degToRad(15)),c=new THREE.Vector3();let h;
- if(k==='all'){const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3());b.getCenter(c);h=Math.max(s.y,s.x/camera.aspect)*1.25}
- else{c.set(...anchors[k]);h=Math.max(3.2,3.2/camera.aspect)}
- controls.minDistance=2;controls.maxDistance=90;controls.target.copy(c);camera.position.set(c.x+h*.25,c.y+h*.15,c.z+h/2/t);camera.updateProjectionMatrix();controls.update()}
-const pins={};Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.onclick=()=>{$('info').innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`;for(const j in pins)pins[j].setAttribute('aria-pressed',j===k)};stage.append(b);b.style.position='absolute';pins[k]=b});
+const blob=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),r=x.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=r;x.fillRect(0,0,128,128);
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;scene.add(m);return m})();
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let tween=null;
+const place=a=>movers.forEach(g=>g.position.copy(g.userData.off).multiplyScalar(a));
+const where=k=>{const [x,y,z,g]=anchors[k];const v=V(x,y,z);return g&&g!==model?v.add(g.position):v};
+function view(k,now){const t=Math.tan(THREE.MathUtils.degToRad(15));let c=new THREE.Vector3(),h,d=0;place(apartTo);
+ if(k==='all'){const b=new THREE.Box3().setFromObject(model),s=b.getSize(new THREE.Vector3());b.getCenter(c);h=Math.max(s.y*1.35,s.x/camera.aspect)*1.18;d=s.z/2;blob.position.set(c.x,b.min.y-.5,c.z);blob.scale.set(s.x*1.1,3,1)}
+ else{c=where(k);h=Math.max(3.6,3.6/camera.aspect)}
+ place(apart);controls.minDistance=2;controls.maxDistance=90;
+ const pos=V(c.x+h*.2,c.y+h*.14,c.z+d+h/2/t);
+ if(now||calm){tween=null;controls.target.copy(c);camera.position.copy(pos);controls.update()}else tween={s:performance.now(),p0:camera.position.clone(),c0:controls.target.clone(),pos,c};dirty=true}
+controls.addEventListener('start',()=>tween=null);
+const pins={};Object.keys(parts).forEach((k,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=i+1;b.setAttribute('aria-label',parts[k][0]);b.onclick=()=>{$('info').innerHTML=`<b>${i+1}. ${parts[k][0]}</b>${parts[k][1]}`;for(const j in pins)pins[j].setAttribute('aria-pressed',j===k);view(k)};stage.append(b);b.style.position='absolute';pins[k]=b});
 $('reset').onclick=()=>view('all');
-for(const k of ['lab','spin'])$(k).onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);k==='lab'?labels=v:controls.autoRotate=v};
+$('apart').onclick=e=>{apartTo=apartTo?0:1;e.currentTarget.setAttribute('aria-pressed',!!apartTo);view('all')};
+for(const k of ['lab','spin'])$(k).onclick=e=>{const b=e.currentTarget,v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);k==='lab'?labels=v:controls.autoRotate=v;dirty=true};
 update();
-new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(w!==lastW){lastW=w;view('all')}}).observe(stage);
-const q=new THREE.Vector3();
-renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);
- for(const k in pins){q.set(...anchors[k]).project(camera);const s=pins[k].style;s.display=!labels||Math.abs(q.x)>.97||Math.abs(q.y)>.97?'none':'block';s.left=(q.x+1)/2*stage.clientWidth+'px';s.top=(1-q.y)/2*stage.clientHeight+'px'}});
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();dirty=true;if(w!==lastW){lastW=w;view('all',true)}}).observe(stage);
+const q=new THREE.Vector3(),ray=new THREE.Raycaster();
+renderer.setAnimationLoop(()=>{if(tween){const u=Math.min(1,(performance.now()-tween.s)/550),e=1-(1-u)**3;camera.position.lerpVectors(tween.p0,tween.pos,e);controls.target.lerpVectors(tween.c0,tween.c,e);if(u===1)tween=null;dirty=true}
+ if(apart!==apartTo){apart+=(apartTo-apart)*(calm?1:.14);if(Math.abs(apartTo-apart)<.003)apart=apartTo;place(apart);dirty=true}
+ if(!controls.update()&&!dirty)return;dirty=false;renderer.render(scene,camera);
+ for(const k in pins){const w=where(k),dist=camera.position.distanceTo(w);ray.set(camera.position,w.clone().sub(camera.position).normalize());const hit=ray.intersectObject(model,true)[0];
+  q.copy(w).project(camera);const s=pins[k].style;s.display=!labels||Math.abs(q.x)>.97||Math.abs(q.y)>.97?'none':'block';s.opacity=hit&&hit.distance<dist-.5?.35:1;s.left=(q.x+1)/2*stage.clientWidth+'px';s.top=(1-q.y)/2*stage.clientHeight+'px'}});
 </script>
 <script type="module">// first option in each question is the correct one; order is shuffled on screen
 const Q={

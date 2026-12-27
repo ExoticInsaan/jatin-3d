@@ -17,7 +17,9 @@ const $=i=>document.getElementById(i),stage=$('stage'),inApp=parent!==window;
 if(inApp)$('back').onclick=e=>{e.preventDefault();parent.postMessage('home','*')};
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.toneMapping=THREE.ACESFilmicToneMapping;stage.prepend(R.domElement);
 const S=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,100),ctl=new OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.minDistance=6;ctl.maxDistance=30;
-S.environment=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(R),.04).texture;
+const studio=new THREE.Scene();studio.add(new THREE.Mesh(new THREE.SphereGeometry(20,32,16),new THREE.MeshBasicMaterial({color:0x303a50,side:THREE.BackSide})));
+for(const [w,h,x,y,z,i,col] of [[14,5,0,11,4,4,0xffffff],[3,12,-11,2,5,2.6,0xcfe0ff],[3,12,11,3,2,1.8,0xfff0d8],[12,2,0,-4,11,.9,0xffffff],[8,6,2,4,-12,1.4,0x9fbcff]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(i),side:THREE.DoubleSide}));p.position.set(x,y,z);p.lookAt(0,0,0);studio.add(p)}
+S.environment=new THREE.PMREMGenerator(R).fromScene(studio,0.02).texture;
 const sun=new THREE.DirectionalLight(0xfff0e6,1.6);sun.position.set(4,5,6);S.add(sun);const rim=new THREE.DirectionalLight(0xaaccff,1);rim.position.set(-6,2,-4);S.add(rim);
 // muscle fibre texture
 const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.fillStyle='#8f2a26';x.fillRect(0,0,1024,1024);
@@ -113,6 +115,12 @@ R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;const prev=ph
  $('phase').textContent=sys?'Ventricular systole: AV valves closed, semilunar valves open':'Diastole: AV valves open, ventricles filling'+(a?' (atria contracting)':'');
  ctl.update();R.render(S,cam);
  for(const p of pins){const q=vmode?p.c:cut?p.b:p.a;if(!q||!labels){p.e.style.display='none';continue}const s=V(q);if(vmode)vg.localToWorld(s);s.project(cam);p.e.style.display='';p.e.style.left=(s.x+1)/2*stage.clientWidth+'px';p.e.style.top=(1-s.y)/2*stage.clientHeight+'px'}});
+{const ray=new THREE.Raycaster(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;let run=0;ctl.addEventListener('start',()=>run++);
+const glide=(to,at)=>{const p0=cam.position.clone(),c0=ctl.target.clone(),id=++run,s=performance.now();const step=()=>{if(id!==run)return;const u=calm?1:Math.min(1,(performance.now()-s)/550),e=1-(1-u)**3;cam.position.lerpVectors(p0,to,e);ctl.target.lerpVectors(c0,at,e);if(u<1)requestAnimationFrame(step)};step()};
+const shown=o=>{for(;o;o=o.parent)if(!o.visible)return false;return true};
+for(const p of pins)p.e.addEventListener('click',()=>{ray.setFromCamera(new THREE.Vector2(parseFloat(p.e.style.left)/stage.clientWidth*2-1,1-parseFloat(p.e.style.top)/stage.clientHeight*2),cam);
+ const hit=ray.intersectObjects(S.children,true).find(x=>x.object.isMesh&&shown(x.object));const at=hit?hit.point:ray.ray.at(cam.position.distanceTo(ctl.target),new THREE.Vector3());
+ glide(at.clone().add(cam.position.clone().sub(ctl.target).setLength(Math.max(ctl.minDistance,9))),at)})}
 const Q=[['Which chamber has the thickest wall?',['Left ventricle','Right ventricle','Left atrium']],['The mitral valve lies between',['left atrium and left ventricle','right atrium and right ventricle','left ventricle and aorta']],['The first heart sound (S1) is caused by closure of the',['AV valves','semilunar valves','venae cavae']],['Which vessel carries oxygen-poor blood?',['Pulmonary artery','Pulmonary vein','Aorta']],['The natural pacemaker is the',['SA node','AV node','bundle of His']]];
 let score=0,done=0;for(const [q,o] of Q){const p=document.createElement('p');p.textContent=q+' ';$('qz').append(p);let answered;
  o.map((t,i)=>[Math.random(),t,i]).sort().forEach(([,t,i])=>{const b=document.createElement('button');b.textContent=t;p.append(b);b.onclick=()=>{if(answered)return;answered=1;b.textContent=(i?'✗ ':'✓ ')+t;score+=!i;if(++done===5){$('qz').append(`Score: ${score}/5`);if(inApp)parent.postMessage({id:'heart',score:`Last score ${score}/5`},'*')}}})}
