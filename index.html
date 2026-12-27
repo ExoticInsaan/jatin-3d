@@ -132,10 +132,10 @@ const css=d.createElement('style');css.textContent=`
 #fsbar{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:6}
 #fsbar button{width:40px;height:40px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:1px solid #2a3654;background:#111a2ccc;color:#f5f1e8;cursor:pointer}
 #fsbar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#fsnum,#fscard{display:none}
+#fsbar #fsnum,#fscard{display:none}
 body.fs #dock#dock{display:none!important}
 body.fs #tools{display:none}
-body.fs #fsnum{display:grid}
+body.fs #fsbar #fsnum{display:grid}
 body.fs.nonum .pin{display:none!important}
 body.fs #fscard.on{display:block}
 #fscard{position:absolute;right:10px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(240px,62%);max-height:55%;overflow:auto;z-index:6;background:#111a2cee;border:1px solid #2a3654;border-left:3px solid #d9b872;border-radius:12px;padding:12px 34px 12px 12px;font-size:13px;line-height:1.5;color:#f5f1e8}
@@ -161,7 +161,7 @@ card.firstChild.onclick=()=>card.classList.remove('on');
 d.addEventListener('click',e=>{if(!e.target.closest('.pin'))return;const info=d.getElementById('info');if(info){card.lastChild.innerHTML=info.innerHTML;card.classList.add('on')}});
 paint();
 }
-function open3d(m,tab){save('jx-last',m);const h=PAGES[m].replace('__TAB__',tab||'About'),i=h.lastIndexOf('</body>');$('view').srcdoc=h.slice(0,i)+`<script>window.MID='${m}';window.BP=${h.includes('BodyParts3D')};window.TAB='${tab||'About'}'<\/script>`+SKIN+(['iv-cannula','heart'].includes(m)?`<script>(${fsTools})()<\/script>`:'')+h.slice(i);$('view').hidden=false}
+function open3d(m,tab){save('jx-last',m);const h=PAGES[m].replace('__TAB__',tab||'About'),i=h.lastIndexOf('</body>');$('view').srcdoc=h.slice(0,i)+`<script>window.MID='${m}';window.BP=${h.includes('BodyParts3D')};window.TAB='${tab||'About'}'<\/script>`+SKIN+`<script>(${fsTools})()<\/script>`+h.slice(i);$('view').hidden=false}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.open==='oxygen'||d.open==='suction')go(d.open);else if(d.open)open3d(d.open);else if(d.quiz)open3d(d.quiz,'Quiz');else if(d.cat==='4'){go('surgical')}else if(d.cat){cat=+d.cat;go('library')}else if(d.go){cat=-1;go(d.go)}
 });
